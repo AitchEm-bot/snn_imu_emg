@@ -1,0 +1,66 @@
+# ---------------------------------------------------------------------------
+# PYTHON 3.11 RUNS EVERYTHING EXCEPT THE LOIHI SIMULATION.
+#
+# The CUBA-LIF dynamics Loihi implements are written directly in PyTorch
+# (src/sie/models/neurons.py) with a surrogate gradient, so download, decimation,
+# encoding, training, energy accounting and the CNN comparison need no lava.
+#
+#   py -3.11 -m venv .venv
+#   .venv\Scripts\activate
+#   pip install -r requirements.txt
+#
+# WHY THE SPLIT. lava-nc and lava-dl both pin >=3.10,<3.11. Making lava the only
+# training path would block every result in the project -- including the ones
+# that have nothing to do with Loihi -- on one unavailable interpreter. Now it
+# blocks exactly one optional step.
+#
+# See README.md "Setup" and ARCHITECTURE.md 13.1.
+# ---------------------------------------------------------------------------
+
+# --- deep learning ---
+# CPU build by default -- the Lava simulation is CPU-only regardless, and the GPU
+# would only accelerate training. For CUDA on the RTX 4060:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu124
+torch>=2.1
+numpy>=1.24
+scipy>=1.10
+
+# --- data ---
+h5py>=3.8            # MATLAB v7.3 (.mat files stored as HDF5)
+pyyaml>=6.0
+pandas>=2.0
+requests>=2.31
+
+# --- metrics ---
+ptflops>=0.7.5       # MAC cross-check for the CNN baseline
+# syops              # optional SNN SynOps cross-check. NOTE: the package is
+                     # 'syops', not 'syops-counter'. Our hook counter in
+                     # metrics/synops.py is authoritative -- it handles the
+                     # asynchronous multi-rate branches, which syops does not.
+
+# --- figures / notebooks ---
+matplotlib>=3.7
+seaborn>=0.13
+jupyter>=1.0
+
+# --- dev ---
+pytest>=7.4
+ruff>=0.4
+
+
+# ---------------------------------------------------------------------------
+# OPTIONAL -- scripts/05_run_lava_sim.py ONLY. Install into a SEPARATE 3.10 venv:
+#
+#   winget install Python.Python.3.10
+#   py -3.10 -m venv .venv310
+#   .venv310\Scripts\pip install lava-nc==0.10.0 lava-dl==0.6.0
+#
+# Do NOT add these to the main environment; pip will refuse on 3.11 anyway.
+#
+# What you lose without them: SynOps are counted from the float32 PyTorch model
+# rather than fixed-point hardware semantics. Close, not identical, and every
+# energy figure is labelled an estimate regardless -- they come from published
+# per-operation constants (Davies et al. 2018), not from a chip.
+# ---------------------------------------------------------------------------
+#   lava-nc==0.10.0
+#   lava-dl==0.6.0

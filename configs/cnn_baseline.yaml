@@ -1,0 +1,52 @@
+# Conventional CNN comparator -- the "standard AI" in the research question.
+# ARCHITECTURE.md §6.3
+#
+# The CNN CANNOT consume multi-rate input. That is the point. It receives the
+# resample_common view (all streams upsampled to 1111 Hz), which is exactly what
+# a conventional pipeline is forced to do -- and exactly the cost C1 claims the
+# SNN avoids.
+
+input:
+  view: resample_common
+  rate_hz: 1111
+  channels: 160               # emg 16 + acc 48 + gyro 48 + mag 48
+  window_ms: 200              # identical to the SNN
+  samples: 222                # 200 ms x 1111 Hz
+
+architecture:
+  type: conv1d
+  blocks:
+    - {out_channels: 64,  kernel: 15, stride: 2, pool: 2, bn: true, act: relu, dropout: 0.1}
+    - {out_channels: 128, kernel: 11, stride: 2, pool: 2, bn: true, act: relu, dropout: 0.1}
+    - {out_channels: 128, kernel:  7, stride: 1, pool: 2, bn: true, act: relu, dropout: 0.2}
+    - {out_channels: 256, kernel:  5, stride: 1, pool: 2, bn: true, act: relu, dropout: 0.2}
+  head:
+    global_pool: avg
+    hidden: [128]
+    outputs: 18
+
+train:
+  device: cpu
+  epochs: 60
+  batch_size: 64
+  optimizer: adam
+  lr: 0.001
+  weight_decay: 0.0001
+  lr_schedule: cosine
+  loss: mse
+  early_stopping_patience: 10
+  seed: 20260801
+
+# The comparison is only meaningful at matched accuracy. If the CNN is far more
+# accurate, the SNN's energy advantage is not a result -- it is a capacity gap.
+# scripts/06 enforces energy.yaml -> fairness.max_r2_gap.
+capacity_matching:
+  enabled: true
+  target_metric: mean_r2
+  # If the gap exceeds the tolerance, sweep width_multiplier to find matched
+  # operating points on both sides and report the Pareto frontier.
+  width_multipliers: [0.25, 0.5, 1.0, 2.0]
+
+checkpoint:
+  dir: "results/models"
+  save_best_on: val_mean_r2

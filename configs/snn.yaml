@@ -1,0 +1,102 @@
+# Spiking network: lava-dl SLAYER for training, Lava for hardware-faithful simulation.
+# ARCHITECTURE.md §6.1
+
+neuron:
+  model: cuba                 # CUBA-LIF -- Loihi's neuron model
+  threshold: 1.25
+  current_decay: 0.25         # 1/tau_current
+  voltage_decay: 0.03         # 1/tau_voltage
+  tau_grad: 1.0               # surrogate gradient width (SLAYER)
+  scale_grad: 1.0
+  requires_grad: false        # true = learn the neuron dynamics too
+  shared_param: true
+
+# Per-modality branches. Input sizes are set by the encoders:
+#   emg  16ch delta bipolar   ->  32
+#   acc  48ch x 8 fields      -> 384
+#   gyro 48ch x 8 fields      -> 384
+#   mag  48ch x 8 fields      -> 384
+branches:
+  emg:
+    input: 32
+    hidden: [256, 128]
+    dropout: 0.1
+  acc:
+    input: 384
+    hidden: [128, 64]
+    dropout: 0.1
+  gyro:
+    input: 384
+    hidden: [128, 64]
+    dropout: 0.1
+  mag:
+    input: 384
+    hidden: [64, 32]
+    dropout: 0.1
+
+fusion:
+  mode: concat                # concat | attention | weighted_sum
+  hidden: [128]
+  dropout: 0.1
+  # A branch integrates only on ticks where its modality actually emitted.
+  # Between its own samples it contributes nothing -- this is the mechanism,
+  # not an implementation detail.
+  asynchronous: true
+
+readout:
+  # Spike-count readout is too coarse for continuous 18-DOF kinematics.
+  # Non-spiking leaky integrator; membrane potential IS the joint-angle vector.
+  type: leaky_integrator
+  outputs: 18
+  voltage_decay: 0.05
+  # Debug fallback: a 10-class head, much easier to converge. Use it to prove the
+  # encoders and the Lava graph work before fighting the regression objective.
+  classification_fallback:
+    enabled: false
+    n_classes: 10
+
+integration:
+  # NOTE: `timesteps` is NOT read by the pipeline. The tick count comes from the
+  # clock grid (window_ms x base_rate_hz = 222 ticks for a 200 ms window at
+  # 1111 Hz), because the ticks and the window are the same span -- the network
+  # integrates samples as they arrive rather than buffering and replaying.
+  #
+  # Algorithmic latency is therefore the window itself, 200 ms, plus any ticks
+  # run BEYOND it (currently none). An earlier version of this comment claimed
+  # 200 + 128 x 0.900 = 315 ms, which both used a tick count the code does not
+  # use and added the window to the ticks that span it.
+  timesteps: 128              # dead config -- kept only to document the drift
+  warmup_ticks: 8             # discard; membrane potentials settling
+
+train:
+  device: cpu                 # Lava simulation is CPU-only by design; the GPU
+                              # would only ever accelerate SLAYER training.
+                              # Opt in with --device cuda.
+  epochs: 60
+  batch_size: 32
+  optimizer: adam
+  lr: 0.003
+  weight_decay: 0.00001
+  lr_schedule: cosine
+  grad_clip: 1.0
+  loss: mse                   # on the leaky-integrator readout
+  early_stopping_patience: 10
+  seed: 20260801
+
+  # Spike-rate regularisation. Directly trades accuracy for energy -- sweep it
+  # and report the frontier rather than one point.
+  spike_rate_penalty: 0.0
+  target_spike_rate: 0.05     # fraction of neurons active per tick
+
+lava:
+  # Export of the trained SLAYER net into a Lava process graph.
+  backend: cpu                # Loihi2SimCfg -- CPU simulation of Loihi semantics
+  precision: fixed            # fixed | float. 'fixed' matches hardware quantisation
+                              # and is what the paper should report.
+  probe_spikes: true          # required for SynOps counting
+  probe_layers: all
+  run_condition_steps: 128
+
+checkpoint:
+  dir: "results/models"
+  save_best_on: val_mean_r2

@@ -1,0 +1,43 @@
+{
+  "tick_grid": {
+    "base_rate_hz": 1111,
+    "n_ticks": 222,
+    "duty_cycle": {
+      "emg": 1.0,
+      "acc": 0.13063063063063063,
+      "gyro": 0.13063063063063063,
+      "mag": 0.06306306306306306
+    }
+  },
+  "modalities": {
+    "emg": {
+      "n_units": 32,
+      "spikes_per_window": 680.4375,
+      "density": 0.09578230232000351,
+      "hz_per_unit": 106.4141378775239,
+      "duty_cycle": 1.0
+    },
+    "acc": {
+      "n_units": 384,
+      "spikes_per_window": 3416.4375,
+      "density": 0.04007645323872566,
+      "hz_per_unit": 44.52493954822421,
+      "duty_cycle": 0.13063063063063063
+    },
+    "gyro": {
+      "n_units": 384,
+      "spikes_per_window": 3428.875,
+      "density": 0.040222350507974625,
+      "hz_per_unit": 44.68703141435981,
+      "duty_cycle": 0.13063063063063063
+    },
+    "mag": {
+      "n_units": 384,
+      "spikes_per_window": 2398.125,
+      "density": 0.028131159022450447,
+      "hz_per_unit": 31.253717673942447,
+      "duty_cycle": 0.06306306306306306
+    }
+  },
+  "total_input_spikes_per_window": 9923.875
+}

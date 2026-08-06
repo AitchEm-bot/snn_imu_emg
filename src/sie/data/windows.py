@@ -1,0 +1,200 @@
+"""Multi-rate windowing and target alignment.
+
+The hard part: one 200 ms window contains a DIFFERENT number of samples per
+modality (emg 222, acc/gyro 30, mag 15, glove 20). Windows are therefore defined
+in SECONDS and each modality is sliced by its own rate. Anything that assumes a
+shared sample index across modalities is a bug.
+
+Causality: the target is the glove vector at the window's RIGHT edge. No
+lookahead -- otherwise the reported latency is fiction.
+"""
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+
+import numpy as np
+
+from .decimate import DecimatedRecording
+
+log = logging.getLogger(__name__)
+
+
+@dataclass
+class MultiRateWindow:
+    """One training example. Per-modality arrays with differing lengths."""
+    inputs: dict[str, np.ndarray]   # modality -> [n_samples_m, n_channels_m]
+    target: np.ndarray              # [18] glove at right edge
+    label: int                      # restimulus, for stratification only
+    repetition: int
+    t_start_s: float
+    t_end_s: float
+
+
+def expected_samples(length_s: float, rate_hz: int) -> int:
+    return int(round(length_s * rate_hz))
+
+
+def make_windows(
+    rec: DecimatedRecording,
+    *,
+    length_ms: int = 200,
+    stride_ms: int = 20,
+    target_key: str = "glove",
+    input_keys: tuple[str, ...] = ("emg", "acc", "gyro", "mag"),
+    drop_incomplete: bool = True,
+) -> list[MultiRateWindow]:
+    """Slide a window in seconds; slice each modality at its own rate.
+
+    Per modality m: ``i0 = floor(t_start * rate_m)``,
+    ``i1 = i0 + round(length_s * rate_m)``. Every window is asserted to yield the
+    expected per-modality sample count -- an off-by-one here shifts one stream
+    relative to another and looks exactly like a modelling failure, which is the
+    most expensive kind of bug to chase.
+    """
+    length_s = length_ms / 1000.0
+    stride_s = stride_ms / 1000.0
+
+    present = [k for k in input_keys if k in rec.arrays]
+    missing = [k for k in input_keys if k not in rec.arrays]
+    if missing:
+        log.warning("recording lacks %s -- windowing without them", missing)
+    if target_key not in rec.arrays:
+        raise KeyError(f"no target modality {target_key!r} in recording")
+
+    counts = {m: expected_samples(length_s, rec.rates_hz[m]) for m in present}
+    for modality, n in counts.items():
+        if n < 1:
+            raise ValueError(
+                f"{modality} at {rec.rates_hz[modality]} Hz yields {n} samples in a "
+                f"{length_ms} ms window -- lengthen the window or drop the modality"
+            )
+
+    labels = rec.arrays.get("restimulus")
+    repetitions = rec.arrays.get("rerepetition")
+    target = rec.arrays[target_key]
+    target_rate = rec.rates_hz[target_key]
+
+    windows: list[MultiRateWindow] = []
+    n_windows = int(np.floor((rec.duration_s - length_s) / stride_s)) + 1
+
+    for w in range(max(0, n_windows)):
+        t_start = w * stride_s
+        t_end = t_start + length_s
+
+        inputs: dict[str, np.ndarray] = {}
+        complete = True
+        for modality in present:
+            rate = rec.rates_hz[modality]
+            i0 = int(np.floor(t_start * rate))
+            i1 = i0 + counts[modality]
+            array = rec.arrays[modality]
+            if i1 > array.shape[0]:
+                complete = False
+                break
+            chunk = array[i0:i1]
+            # Assert, do not trust. A silent length drift desynchronises the
+            # streams and is indistinguishable from the model failing to learn.
+            if chunk.shape[0] != counts[modality]:
+                raise AssertionError(
+                    f"{modality}: expected {counts[modality]} samples, got "
+                    f"{chunk.shape[0]} at t={t_start:.3f}s"
+                )
+            inputs[modality] = np.ascontiguousarray(chunk, dtype=np.float32)
+
+        if not complete:
+            if drop_incomplete:
+                continue
+            break
+
+        # Target at the RIGHT edge. Strictly the last sample at or before t_end.
+        target_index = min(int(np.floor(t_end * target_rate)), target.shape[0] - 1)
+        if target_index < 0:
+            continue
+
+        label = 0
+        if labels is not None:
+            label_index = min(int(np.floor(t_end * rec.rates_hz.get("restimulus", target_rate))),
+                              labels.shape[0] - 1)
+            label = int(np.asarray(labels).reshape(labels.shape[0], -1)[label_index, 0])
+        repetition = 0
+        if repetitions is not None:
+            rep_index = min(int(np.floor(t_end * rec.rates_hz.get("rerepetition", target_rate))),
+                            repetitions.shape[0] - 1)
+            repetition = int(np.asarray(repetitions).reshape(repetitions.shape[0], -1)[rep_index, 0])
+
+        windows.append(MultiRateWindow(
+            inputs=inputs,
+            target=np.ascontiguousarray(target[target_index], dtype=np.float32),
+            label=label,
+            repetition=repetition,
+            t_start_s=float(t_start),
+            t_end_s=float(t_end),
+        ))
+
+    log.info("windowed %d examples (%d ms / %d ms stride): %s",
+             len(windows), length_ms, stride_ms,
+             ", ".join(f"{m}={n}" for m, n in counts.items()))
+    return windows
+
+
+def fit_normaliser(windows: list[MultiRateWindow], method: str = "zscore") -> dict:
+    """Per-channel statistics from TRAINING windows only.
+
+    Fitting on all windows before the split leaks the test distribution into
+    training. Nothing crashes when it happens, which is why it is worth being
+    explicit that this takes the training list and not the full one.
+    """
+    if not windows:
+        raise ValueError("no windows to fit a normaliser on")
+
+    stats: dict[str, dict[str, np.ndarray]] = {}
+    for modality in windows[0].inputs:
+        stacked = np.concatenate([w.inputs[modality] for w in windows], axis=0)
+        if method == "zscore":
+            mean = stacked.mean(axis=0)
+            std = stacked.std(axis=0)
+            # A dead channel has zero variance; dividing by it produces inf that
+            # propagates silently through the encoder.
+            std = np.where(std < 1e-8, 1.0, std)
+            stats[modality] = {"centre": mean, "scale": std}
+        elif method == "minmax":
+            low, high = stacked.min(axis=0), stacked.max(axis=0)
+            span = np.where((high - low) < 1e-8, 1.0, high - low)
+            stats[modality] = {"centre": low, "scale": span}
+        else:
+            raise ValueError(f"unknown normaliser {method!r}")
+
+    targets = np.stack([w.target for w in windows])
+    stats["__target__"] = {"centre": targets.mean(axis=0),
+                           "scale": np.where(targets.std(axis=0) < 1e-8, 1.0,
+                                             targets.std(axis=0))}
+    stats["__method__"] = method
+    return stats
+
+
+def apply_normaliser(windows: list[MultiRateWindow], stats: dict,
+                     normalise_target: bool = True) -> None:
+    """In-place normalisation."""
+    for window in windows:
+        for modality, array in window.inputs.items():
+            if modality not in stats:
+                continue
+            spec = stats[modality]
+            window.inputs[modality] = (array - spec["centre"]) / spec["scale"]
+        if normalise_target and "__target__" in stats:
+            spec = stats["__target__"]
+            window.target = (window.target - spec["centre"]) / spec["scale"]
+
+
+def split_by_repetition(windows: list[MultiRateWindow], test_repetitions: tuple[int, ...]):
+    """Split on REPETITION, not at random.
+
+    Consecutive windows overlap by 90% at a 20 ms stride over a 200 ms window, so a
+    random split puts near-identical examples on both sides and reports memorisation
+    as generalisation. Repetition is the natural held-out unit: it is a different
+    performance of the same movement, which is what the model has to generalise to.
+    """
+    test = [w for w in windows if w.repetition in test_repetitions]
+    train = [w for w in windows if w.repetition not in test_repetitions]
+    return train, test

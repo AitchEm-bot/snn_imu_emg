@@ -1,0 +1,77 @@
+# Energy model. Every constant here is a citation, not a guess.
+# See ARCHITECTURE.md §7 for what SynOps means and how the counting works.
+#
+#   E_ANN = MACs   x E_MAC
+#   E_SNN = SynOps x E_AC  +  NeuronUpdates x E_neuron
+#
+# The NeuronUpdates term is NOT optional: every LIF neuron leaks its membrane
+# potential on every timestep whether or not it spikes. Omitting it is the most
+# common way neuromorphic energy claims get inflated, and the first thing a
+# reviewer checks.
+
+report_both_constant_sets: true
+
+# ---------------------------------------------------------------------------
+# Process-normalised. Horowitz, "Computing's energy problem (and what we can do
+# about it)", ISSCC 2014. 45 nm, 0.9 V. This is the field-standard basis and the
+# only fair way to cost an SNN and a CNN in the same units.
+# ---------------------------------------------------------------------------
+cmos_45nm:
+  label: "45nm CMOS (Horowitz, ISSCC 2014)"
+  fp32_multiply_pj: 3.7
+  fp32_add_pj: 0.9
+  int32_add_pj: 0.1
+  e_mac_pj: 4.6          # 3.7 multiply + 0.9 add
+  e_ac_pj: 0.9           # accumulate only -- a spike carries no magnitude
+  e_neuron_update_pj: 0.9
+  # ratio E_MAC : E_AC = 5.1x  BEFORE sparsity is counted.
+  # Sparsity is where the other 10-100x comes from.
+
+# ---------------------------------------------------------------------------
+# Hardware-anchored. Davies et al., "Loihi: A Neuromorphic Manycore Processor
+# with On-Chip Learning", IEEE Micro 2018. 14 nm.
+# ---------------------------------------------------------------------------
+loihi1:
+  label: "Intel Loihi (Davies et al., IEEE Micro 2018)"
+  e_synop_pj: 23.6                # at 0.75 V
+  e_neuron_update_pj: 81.0        # within-core
+  note: >
+    Loihi 2 per-operation energy is not published in a form comparable to these
+    figures. Do not extrapolate. Report Loihi 1 as the silicon anchor and say
+    explicitly that Loihi 2 numbers are unavailable.
+
+active_set: cmos_45nm             # which set drives the headline table
+
+# ---------------------------------------------------------------------------
+# Normalisation. Section 7.4 -- this is what decides whether the result is real.
+# ---------------------------------------------------------------------------
+normalisation:
+  per: prediction                 # ALWAYS per one 18-DOF prediction.
+                                  # Never per timestep (inflates by T),
+                                  # never per window unless stride == length.
+  require_explicit_n_predictions: true   # energy.py refuses to run without it
+
+# ---------------------------------------------------------------------------
+# Fairness gate. An SNN that is cheaper AND worse is not a result.
+# ---------------------------------------------------------------------------
+fairness:
+  match_on: mean_r2               # compare energy only at matched accuracy
+  max_r2_gap: 0.02                # abort the headline table beyond this gap
+  report_pareto: true             # emit the full accuracy-energy frontier regardless
+
+counting:
+  include_encoder_cost: true      # spike generation is not free; count it
+  include_readout_cost: true      # non-spiking leaky integrator does real MACs
+  cross_check_macs_with_ptflops: true
+  cross_check_synops_with_syops: false   # optional. PyPI package is 'syops'
+                                         # (NOT 'syops-counter' -- that name 404s).
+                                         # Our hook counter is authoritative: it
+                                         # handles the async multi-rate branches,
+                                         # which syops does not.
+
+disclosure:
+  # Printed verbatim into every generated energy table.
+  estimate_disclaimer: >
+    Energy figures are model-based estimates derived from operation counts and
+    published per-operation energies. No Intel Loihi silicon was used. They are
+    not measurements.

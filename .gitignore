@@ -1,0 +1,29 @@
+# data -- never commit. Raw DB8 is ~1 GB/file; synthetic cohorts regenerate
+# from a seed, so committing them adds bulk without adding reproducibility.
+data/raw/*
+data/interim/*
+data/processed/*
+!data/**/.gitkeep
+
+# results
+results/models/*
+results/figures/*
+results/tables/*
+results/logs/*
+!results/**/.gitkeep
+
+# python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# os / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

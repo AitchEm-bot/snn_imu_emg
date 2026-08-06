@@ -1,0 +1,86 @@
+# NinaPro DB8 acquisition, decimation and windowing.
+# See ARCHITECTURE.md §2 for why decimation is the first step and not an optimisation.
+
+source:
+  base_url: "https://ninapro.hevs.ch/files/DB8"
+  # Filenames are S{subject}_E1_A{acquisition}.mat
+  # Direct HTTP. No login, no registration, no license click-through.
+  # Server supports Range requests -> downloads resume.
+  filename_template: "S{subject}_E1_A{acquisition}.mat"
+  approx_bytes_per_file: 1_000_769_862      # measured on S1_E1_A1.mat
+
+scope:
+  # PROTOTYPE SCOPE: one subject, end-to-end. Scale by editing this list only.
+  subjects: [1]                              # 1..10 able-bodied, 11..12 transradial amputees
+  acquisitions: [1, 2, 3]                    # A1,A2 = 10 reps (train/val); A3 = 2 reps (test)
+  test_acquisition: 3                        # DB8's designated held-out acquisition
+
+download:
+  dest: "data/raw"
+  resume: true
+  chunk_bytes: 8_388_608                     # 8 MiB
+  verify_size: true
+  # Delete the 1 GB raw .mat once its decimated cache exists. Set false to keep raws.
+  evict_raw_after_decimate: true
+
+# ---------------------------------------------------------------------------
+# Decimation: NinaPro ships every channel upsampled to 2 kHz and synchronised.
+# We restore each modality to the rate its sensor actually produced, which is
+# the rate mismatch this study is about.
+# ---------------------------------------------------------------------------
+decimate:
+  shipped_rate_hz: 2000
+  method: "polyphase"                        # scipy.signal.resample_poly, anti-aliased
+  dtype: "float32"
+  dest: "data/interim"
+
+modalities:
+  emg:
+    columns: 16
+    native_rate_hz: 1111
+    role: input
+    encoder: delta
+  acc:
+    columns: 48                              # 16 sensors x 3 axes
+    native_rate_hz: 148
+    role: input
+    encoder: rate
+  gyro:
+    columns: 48
+    native_rate_hz: 148
+    role: input
+    encoder: rate
+  mag:
+    columns: 48
+    native_rate_hz: 74
+    role: input
+    encoder: rate
+  glove:
+    columns: 18
+    native_rate_hz: 100
+    role: target                             # 18-DOF regression target
+    encoder: null
+
+labels:
+  # Carried through for stratification and per-movement error breakdown only.
+  # NOT the training target.
+  use: restimulus                            # relabelled (movement-onset corrected)
+  n_classes: 10                              # rest + 9 movements
+  repetition_field: rerepetition
+
+windows:
+  length_ms: 200                             # analysis window
+  stride_ms: 20                              # -> 50 predictions/s
+  # Target is the glove vector at the window's right edge (causal, no lookahead).
+  target_alignment: right_edge
+  drop_incomplete: true
+
+normalisation:
+  # Fit on training acquisitions only; applied to val/test. Per channel.
+  method: "zscore"                           # emg often better with "robust"
+  fit_on: acquisitions_1_2
+
+splits:
+  # DB8 defines the split by acquisition. Repetition-wise split inside A1/A2 for val.
+  val_repetitions: [9, 10]
+  seed: 20260801

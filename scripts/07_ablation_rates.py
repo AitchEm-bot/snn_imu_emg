@@ -1,0 +1,178 @@
+#!/usr/bin/env python
+"""The C1 ablation: does multi-rate encoding actually buy anything?
+
+    python scripts/07_ablation_rates.py
+
+Three arms, identical everywhere else:
+
+    phase_accumulator   each modality on its own arrival clock  (the claim)
+    resample_common     everything upsampled to 1111 Hz          (the control)
+    downsample_common   everything decimated to 74 Hz            (the other control)
+
+IF THE CONTROLS MATCH OR BEAT THE CLAIM ON THE ACCURACY-PER-JOULE PLANE, CLAIM C1
+IS NOT SUPPORTED, AND THAT IS THE RESULT. This script exists to be capable of
+falsifying the project's central contribution; an ablation that can only confirm
+is not an ablation.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import sys
+from pathlib import Path
+
+import numpy as np
+import torch
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from sie import pipeline                                    # noqa: E402
+from sie.models.snn_model import MultiRateSNN               # noqa: E402
+from sie.metrics.synops import SynOpsCounter                 # noqa: E402
+from sie.train.loops import fit, run_epoch                   # noqa: E402
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--data-config", type=Path, default=ROOT / "configs" / "data.yaml")
+    ap.add_argument("--encoder-config", type=Path, default=ROOT / "configs" / "encoders.yaml")
+    ap.add_argument("--snn-config", type=Path, default=ROOT / "configs" / "snn.yaml")
+    ap.add_argument("--cache-dir", type=Path, default=ROOT / "data" / "interim")
+    ap.add_argument("--max-windows", type=int, default=3000)
+    ap.add_argument("--epochs", type=int, default=8)
+    ap.add_argument("--arms", nargs="+",
+                    default=["phase_accumulator", "resample_common", "downsample_common"])
+    ap.add_argument("--out", type=Path, default=ROOT / "results" / "ablation_rates.json")
+    args = ap.parse_args()
+
+    logging.basicConfig(level=logging.INFO, format="%(levelname)-7s %(message)s")
+    log = logging.getLogger("ablation")
+
+    data_cfg = yaml.safe_load(args.data_config.read_text(encoding="utf-8"))
+    encoder_cfg = yaml.safe_load(args.encoder_config.read_text(encoding="utf-8"))
+    snn_cfg = yaml.safe_load(args.snn_config.read_text(encoding="utf-8"))
+    snn_cfg["train"]["epochs"] = args.epochs
+
+    results = {}
+    for arm in args.arms:
+        log.info("=" * 62)
+        log.info("ARM: %s", arm)
+        local_encoder = json.loads(json.dumps(encoder_cfg))
+
+        try:
+            if arm == "phase_accumulator":
+                prepared = pipeline.prepare(
+                    data_cfg, local_encoder, cache_dir=args.cache_dir,
+                    max_windows=args.max_windows)
+            elif arm == "resample_common":
+                # Everything UP to the fastest rate. The slow streams now arrive on
+                # every tick and the network pays for every one -- that is the cost
+                # a synchronous architecture cannot avoid, and it is what C1 claims
+                # to escape. The data is genuinely resampled, not relabelled.
+                local_encoder.setdefault("clock", {})["strategy"] = "resample_common"
+                local_encoder["clock"]["base_rate_hz"] = 1111
+                prepared = pipeline.prepare_retimed(
+                    data_cfg, local_encoder, cache_dir=args.cache_dir,
+                    target_rate_hz=1111, max_windows=args.max_windows)
+            elif arm == "downsample_common":
+                # Everything DOWN to the slowest rate. Cheap, but EMG bandwidth is
+                # gone -- and EMG is where the finger-movement information lives.
+                local_encoder.setdefault("clock", {})["strategy"] = "resample_common"
+                local_encoder["clock"]["base_rate_hz"] = 74
+                prepared = pipeline.prepare_retimed(
+                    data_cfg, local_encoder, cache_dir=args.cache_dir,
+                    target_rate_hz=74, max_windows=args.max_windows)
+            else:
+                raise ValueError(f"unknown arm {arm!r}")
+        except Exception as exc:
+            log.error("  arm failed to prepare: %s", exc)
+            results[arm] = {"error": str(exc)}
+            continue
+
+        grid = prepared["grid"]
+        duty = {m: grid.duty_cycle(m) for m in grid.arrivals}
+        log.info("  base %d Hz, %d ticks, duty %s", grid.base_rate_hz, grid.n_ticks,
+                 {k: round(v, 3) for k, v in duty.items()})
+
+        loaders = pipeline.make_loaders(prepared, mode="snn", batch_size=32)
+        masks = pipeline.arrival_masks(grid)
+
+        cfg = json.loads(json.dumps(snn_cfg))
+        for modality, encoder in prepared["encoders"].items():
+            if modality in cfg["branches"]:
+                cfg["branches"][modality]["input"] = encoder.n_units
+        cfg["branches"] = {m: cfg["branches"][m] for m in prepared["encoders"]
+                           if m in cfg["branches"]}
+
+        model = MultiRateSNN(cfg, encoders=prepared["encoders"], clock=prepared["clock"])
+        model, history = fit(model, loaders["train"], loaders["val"], cfg,
+                             device="cpu", is_snn=True, arrival_masks=masks, tag=arm)
+        test_report, *_ = run_epoch(model, loaders["test"], None, torch.nn.MSELoss(),
+                                    torch.device("cpu"), train=False, is_snn=True,
+                                    arrival_masks=masks)
+
+        # SynOps over the WHOLE test set, normalised per prediction. The per-layer
+        # counters reset on every forward, so reading them after the loop gives the
+        # last batch only -- and batch sizes differ between arms, which would make
+        # the headline efficiency ratio a function of the batch size.
+        counter = SynOpsCounter()
+        for spiking, weights, name in model.synops_pairs():
+            counter.register(spiking, weights, name=name)
+        n_pred = 0
+        encoder_spikes = {m: 0.0 for m in model.branch_names}
+        with torch.no_grad(), counter:
+            for inputs, targets, _ in loaders["test"]:
+                model(inputs, masks)
+                n_pred += targets.shape[0]
+                for m in model.branch_names:
+                    encoder_spikes[m] += float(inputs[m].sum())
+        report = counter.report(n_predictions=max(n_pred, 1))
+        per_pred = report.per_prediction()
+        encoder_synops = sum(
+            encoder_spikes[m] * model.branches[m].weight_layers[0].out_features
+            for m in model.branch_names) / max(n_pred, 1)
+        total_synops = per_pred["synops_per_prediction"] + encoder_synops
+
+        results[arm] = {
+            "duty_cycles": duty,
+            "n_ticks": grid.n_ticks,
+            "base_rate_hz": grid.base_rate_hz,
+            "test_mean_r2": test_report["mean_r2_active_dofs"],
+            "hidden_synops_per_prediction": per_pred["synops_per_prediction"],
+            "encoder_synops_per_prediction": encoder_synops,
+            "total_synops_per_prediction": total_synops,
+            "neuron_updates_per_prediction": per_pred["neuron_updates_per_prediction"],
+            "n_predictions": n_pred,
+            "n_parameters": sum(p.numel() for p in model.parameters()),
+        }
+        log.info("  test R2 %.4f   %.3e SynOps/prediction",
+                 test_report["mean_r2_active_dofs"], total_synops)
+
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(results, indent=2, default=str), encoding="utf-8")
+
+    print()
+    print("=" * 74)
+    print("C1 ABLATION -- multi-rate encoding against synchronous controls")
+    print("=" * 74)
+    print(f"{'arm':<22}{'test R2':>10}{'SynOps/pred':>14}{'R2 per MSynOp':>16}")
+    print("-" * 74)
+    for arm, payload in results.items():
+        if "error" in payload:
+            print(f"{arm:<22}{'FAILED':>10}   {payload['error'][:40]}")
+            continue
+        synops = payload["total_synops_per_prediction"]
+        efficiency = payload["test_mean_r2"] / (synops / 1e6) if synops else float("nan")
+        print(f"{arm:<22}{payload['test_mean_r2']:>10.4f}{synops:>14.3e}{efficiency:>16.4f}")
+    print()
+    print("If a synchronous control matches or beats phase_accumulator on")
+    print("accuracy-per-SynOp, claim C1 is NOT supported. Report that outcome.")
+    print("=" * 74)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

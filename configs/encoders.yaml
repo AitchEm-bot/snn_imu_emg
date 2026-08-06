@@ -1,0 +1,73 @@
+# Modality-specific spike encoders + the multi-rate clock.
+# This file IS the C1 contribution. See ARCHITECTURE.md §4 and §5.
+
+# ---------------------------------------------------------------------------
+# Clock: how four streams at 1111 / 148 / 148 / 74 Hz share one simulation grid.
+# ---------------------------------------------------------------------------
+clock:
+  strategy: phase_accumulator          # phase_accumulator | resample_common | lcm
+  base_rate_hz: 1111                   # fastest native rate drives the tick
+  # dt = 1/1111 = 0.900 ms
+  #   step_emg  = 1111/1111 =  1.000
+  #   step_acc  = 1111/148  =  7.507
+  #   step_gyro = 1111/148  =  7.507
+  #   step_mag  = 1111/74   = 15.014
+  # A slower modality emits NOTHING between its own samples. Not zeros, not a
+  # held last value -- silence. That is why an event-driven net hosts mismatched
+  # rates for free and a synchronous CNN cannot.
+
+  # 'lcm' is implemented so the paper can report why it is untenable:
+  # lcm(1111,148,74) = 164428 -> a 164 kHz tick grid.
+  lcm_max_ticks: 200000                # guard: refuse to build beyond this
+
+  # Control condition for the C1 ablation. The CNN baseline always uses this view.
+  resample_common:
+    target_rate_hz: 1111               # 'upsample slow streams' arm
+    # the 'downsample fast streams' arm uses 74; set by scripts/07_ablation_rates.py
+
+# ---------------------------------------------------------------------------
+# EMG -> send-on-delta (threshold crossing). The "if passed threshold" step.
+# ---------------------------------------------------------------------------
+delta:
+  applies_to: [emg]
+  bipolar: true                        # ON channel (rising) + OFF channel (falling)
+                                       # -> 16 EMG channels become 32 spike inputs
+  # Threshold is calibrated per channel from the training set so that mean firing
+  # rate lands in target_rate_hz. THIS KNOB SETS THE ENERGY RESULT -- never report
+  # a single value, always report the sweep (scripts/02_encode_preview.py).
+  theta_mode: percentile               # percentile | fixed | target_rate
+  theta_percentile: 90                 # of |diff(x)| over the training set
+  theta_fixed: null
+  target_firing_rate_hz: 50            # used when theta_mode == target_rate
+  refractory_ticks: 1
+  # Sweep grid for the accuracy-vs-energy curve.
+  sweep_percentiles: [70, 80, 85, 90, 95, 98]
+
+# ---------------------------------------------------------------------------
+# IMU -> Gaussian population rate coding.
+# Delta coding discards absolute value; limb orientation IS absolute value.
+# ---------------------------------------------------------------------------
+rate:
+  applies_to: [acc, gyro, mag]
+  n_fields: 8                          # receptive fields per channel
+                                       # acc 48ch x 8 = 384 spike inputs (same gyro, mag)
+  field_layout: gaussian               # gaussian | uniform
+  field_sigma_frac: 0.15               # of each channel's training-set range
+  range_percentiles: [1, 99]           # clip outliers before tiling
+  max_rate_hz: 148                     # cannot exceed the modality's own sample rate
+  min_rate_hz: 0
+
+# ---------------------------------------------------------------------------
+# Alternative encoder, kept for a fixed spike budget if energy needs a hard cap.
+# ---------------------------------------------------------------------------
+temporal:
+  applies_to: []
+  window_ticks: 16                     # one spike per channel per window, latency-coded
+  invert: true                         # larger value -> earlier spike
+
+# ---------------------------------------------------------------------------
+# Ablation: proves "modality-specific" is load-bearing and not decorative.
+# ---------------------------------------------------------------------------
+ablation:
+  swap_encoders: false                 # delta on IMU + rate on EMG (the control)
+  single_modality: null                # null | emg | acc | gyro | mag
