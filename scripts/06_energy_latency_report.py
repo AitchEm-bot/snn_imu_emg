@@ -16,7 +16,9 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
+from itertools import islice
 from pathlib import Path
 
 import numpy as np
@@ -44,7 +46,24 @@ def main() -> int:
     ap.add_argument("--results", type=Path, default=ROOT / "results")
     ap.add_argument("--cache-dir", type=Path, default=ROOT / "data" / "interim")
     ap.add_argument("--max-windows", type=int, default=1000)
-    ap.add_argument("--batches", type=int, default=6)
+    # DEFAULT IS THE WHOLE TEST SET. 73% of the SNN's energy is the encoder term,
+    # which is DATA-DEPENDENT: it is a spike count, so a small unshuffled sample
+    # measures whatever those few windows happened to contain. The old default of
+    # 6 batches x 16 counted 96 predictions out of a 687-window test split and the
+    # energy figure was reported without that n. Cap it if you need a fast run;
+    # do not cap it for a reported number.
+    ap.add_argument("--batches", type=int, default=0,
+                    help="test batches to count SynOps over; 0 or -1 = the ENTIRE "
+                         "test set (default). A positive value caps it.")
+    ap.add_argument("--timing-batches", type=int, default=8,
+                    help="batches used for the wall-clock timing of BOTH models")
+    ap.add_argument("--timing-warmup", type=int, default=2,
+                    help="leading timing batches discarded, for BOTH models")
+    ap.add_argument("--batch-size", type=int, default=16,
+                    help="batch size for SynOps counting and for BOTH models' timing")
+    ap.add_argument("--timing-note", default="",
+                    help="recorded verbatim next to the wall-clock numbers, e.g. what "
+                         "else was running on the machine while they were measured")
     args = ap.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)-7s %(message)s")
@@ -64,7 +83,17 @@ def main() -> int:
     prepared = pipeline.prepare(data_cfg, encoder_cfg, cache_dir=args.cache_dir,
                                 max_windows=args.max_windows)
     masks = pipeline.arrival_masks(prepared["grid"])
-    snn_loader = pipeline.make_loaders(prepared, mode="snn", batch_size=16)["test"]
+    base_rate = int(encoder_cfg.get("clock", {}).get("base_rate_hz", 1111))
+    batch_size = int(args.batch_size)
+    snn_loader = pipeline.make_loaders(prepared, mode="snn",
+                                       batch_size=batch_size)["test"]
+    # Same windows, same split, the resample_common view the CNN is forced onto.
+    # Built here so the CNN can be timed on the SAME machine under the SAME load
+    # as the SNN, back to back in one process -- the only way the two wall-clock
+    # numbers are comparable at all.
+    cnn_loader = pipeline.make_loaders(prepared, mode="cnn", target_rate_hz=base_rate,
+                                       batch_size=batch_size)["test"]
+    n_test_windows = len(prepared["splits"]["test"])
 
     model = MultiRateSNN(snn_state["config"], encoders=prepared["encoders"],
                          clock=prepared["clock"])
@@ -74,18 +103,28 @@ def main() -> int:
     # ------------------------------------------------------------- SNN SynOps
     # Explicit layer pairing, not a graph walk: each spiking layer is registered
     # against the weight layer its spikes actually feed.
-    log.info("counting SynOps over %d batches ...", args.batches)
+    batch_cap = args.batches if args.batches and args.batches > 0 else None
+    if batch_cap is None:
+        log.info("counting SynOps over the ENTIRE test set (%d windows, batch %d) ...",
+                 n_test_windows, batch_size)
+    else:
+        log.warning("counting SynOps over only %d batches (%d predictions) -- this is a "
+                    "CAPPED run; the encoder term is data-dependent, so a reported "
+                    "number should use the full test set (--batches 0)",
+                    batch_cap, batch_cap * batch_size)
     counter = SynOpsCounter()
     for spiking, weights, name in model.synops_pairs():
         counter.register(spiking, weights, name=name)
 
     n_predictions = 0
+    n_batches_counted = 0
     encoder_spikes = {m: 0.0 for m in model.branch_names}
     with torch.no_grad(), counter:
         for i, (inputs, targets, _) in enumerate(snn_loader):
-            if i >= args.batches:
+            if batch_cap is not None and i >= batch_cap:
                 break
             model(inputs, masks)
+            n_batches_counted += 1
             n_predictions += targets.shape[0]
             # INPUT spikes, for the encoder->first-layer cost. These synapses have
             # no spiking module upstream, so no hook sees them; without this they
@@ -122,15 +161,21 @@ def main() -> int:
 
     # ---------------------------------------------------------------- CNN MACs
     cnn_results = {}
+    cnn_models = {}
     cnn_json = results_dir / "cnn_training.json"
     cnn_trained = json.loads(cnn_json.read_text(encoding="utf-8")) if cnn_json.exists() else {}
     for width_key, payload in cnn_trained.items():
-        cnn_cfg = torch.load(results_dir / "models" / f"cnn_x{width_key}.pt",
-                             map_location="cpu", weights_only=False)["config"]
-        cnn = Conv1dBaseline(cnn_cfg, width_multiplier=float(width_key))
+        ckpt = torch.load(results_dir / "models" / f"cnn_x{width_key}.pt",
+                          map_location="cpu", weights_only=False)
+        cnn = Conv1dBaseline(ckpt["config"], width_multiplier=float(width_key))
+        # The TRAINED weights, not a fresh init: this same instance is timed below,
+        # and the model that is timed must be the model that produced the R2.
+        cnn.load_state_dict(ckpt["state_dict"])
+        cnn.eval()
         mac_report = macs_mod.count_macs(
             cnn, (payload["input_channels"], payload["input_samples"]))
         cnn_results[width_key] = {"macs_per_prediction": float(mac_report.total), **payload}
+        cnn_models[width_key] = cnn
         log.info("  CNN x%s: %.3e MACs per prediction", width_key, mac_report.total)
 
     # ---------------------------------------------------------------- energy
@@ -161,15 +206,58 @@ def main() -> int:
         accuracy=float(snn_r2), model_name="multi-rate SNN @Loihi1")
 
     # ---------------------------------------------------------------- latency
-    base_rate = int(encoder_cfg.get("clock", {}).get("base_rate_hz", 1111))
-    latency = algorithmic_latency(200.0, prepared["grid"].n_ticks, base_rate)
-    wall = measure_wall_clock(
-        lambda x: model(x, masks),
-        [(inputs,) for i, (inputs, _, _) in enumerate(snn_loader) if i < 8],
-        device="cpu")
+    #
+    # TWO AXES, AND THEY DISAGREE. Read this before quoting either.
+    #
+    # ALGORITHMIC. The SNN's 222 ticks at 0.900 ms SPAN the 200 ms window -- they
+    # are not run after it (ARCHITECTURE.md 8). The CNN buffers the same 200 ms
+    # window and then runs one forward pass. Both therefore wait 200 ms for the
+    # same signal before any prediction exists, so at equal window length there is
+    # NO algorithmic latency advantage for the SNN. C3 is not supported on this
+    # axis, and this script reports that rather than picking a formula that hides
+    # it. Nothing in the reported path emits an early SNN readout:
+    # readout.py:40-44 averages the LAST `average_last` ticks of the window, so the
+    # output depends on the final tick. A shorter-window SNN would be a different
+    # experiment with a different R2, and it has not been run.
+    #
+    # WALL CLOCK. Software timing on this CPU, not hardware latency, and not
+    # comparable to a chip. Both models are timed in THIS process, back to back,
+    # on the same batches-per-model count, batch size and warm-up, so whatever
+    # load the machine is under applies to both.
+
+    # 200 ms is what the pipeline actually uses -- `_prepare_from` takes
+    # length_ms=200 as a default and nothing here overrides it (pipeline.py:181).
+    # data.yaml -> windows.length_ms agrees, but it is not the value being read,
+    # so the literal is kept rather than implying the config drives it.
+    window_ms = 200.0
+    latency = algorithmic_latency(window_ms, prepared["grid"].n_ticks, base_rate)
+
+    timing_n = int(args.timing_batches)
+    timing_warmup = int(args.timing_warmup)
+    snn_timing_batches = [(inputs,) for inputs, _, _ in islice(snn_loader, timing_n)]
+    cnn_timing_batches = [(inputs,) for inputs, _, _ in islice(cnn_loader, timing_n)]
+
+    wall = measure_wall_clock(lambda x: model(x, masks), snn_timing_batches,
+                              device="cpu", warmup_batches=timing_warmup)
     latency.wall_clock_ms_per_sample = wall.get("wall_clock_ms_per_sample")
     latency.wall_clock_device = "cpu (simulation)"
     latency.n_samples_timed = wall.get("n_samples_timed", 0)
+
+    # Same machine, same device, same batch size, same batch count, same warm-up.
+    cnn_wall = {}
+    for width_key, cnn in cnn_models.items():
+        cnn_wall[width_key] = measure_wall_clock(
+            cnn, cnn_timing_batches, device="cpu", warmup_batches=timing_warmup)
+        log.info("  CNN x%s wall clock %.3f ms/sample (median), p90 %.3f",
+                 width_key, cnn_wall[width_key]["wall_clock_ms_per_sample"],
+                 cnn_wall[width_key]["wall_clock_p90_ms"])
+
+    # The CNN's algorithmic latency, on the same basis: it must buffer the whole
+    # window before its single forward pass. 222 samples at 1111 Hz IS the 200 ms
+    # window, exactly as the SNN's 222 ticks are -- same number, same reason.
+    cnn_samples = next((int(p["input_samples"]) for p in cnn_results.values()),
+                       prepared["grid"].n_ticks)
+    cnn_latency = algorithmic_latency(window_ms, cnn_samples, base_rate)
 
     # ----------------------------------------------------------- the verdict
     payload = {
@@ -187,6 +275,20 @@ def main() -> int:
             "duty_cycle": {m: prepared["grid"].duty_cycle(m)
                            for m in prepared["grid"].arrivals},
             "max_windows_used": args.max_windows,
+            # --- energy sample provenance (audit M5) --------------------------
+            "n_batches_counted": n_batches_counted,
+            "batch_size": batch_size,
+            "n_test_windows_available": n_test_windows,
+            "counted_whole_test_set": batch_cap is None,
+            "energy_sample_note": (
+                f"SynOps and therefore energy are counted over n_predictions="
+                f"{n_predictions} test windows"
+                + (" -- the ENTIRE test split." if batch_cap is None
+                   else f" -- a CAPPED subsample of the {n_test_windows}-window test "
+                        "split; not a reportable figure.")
+                + " The encoder term is data-dependent (a spike count), so n matters; "
+                  "quote it wherever the energy number appears."
+            ),
         },
         "cnn": cnn_results,
         "constants": {"comparison_basis": "45nm CMOS for BOTH models",
@@ -199,8 +301,76 @@ def main() -> int:
             "note": "ticks span the window; they are NOT added to it",
             "wall_clock_ms_per_sample": latency.wall_clock_ms_per_sample,
             "wall_clock_caveat": "simulation wall clock, NOT hardware latency",
+            # ---- SNN vs CNN, the comparison that did not exist before ---------
+            "comparison": {
+                "measurement_protocol": {
+                    "device": "cpu",
+                    "batch_size": batch_size,
+                    "batches_per_model": timing_n,
+                    "warmup_batches_discarded": timing_warmup,
+                    "timed_batches": max(timing_n - timing_warmup, 0),
+                    "same_process_back_to_back": True,
+                    "statistic": "median ms/sample, plus p90",
+                    "label": "software wall-clock on CPU, not hardware latency",
+                },
+                "snn": {
+                    "algorithmic_ms": latency.algorithmic_ms,
+                    "algorithmic_basis": (
+                        f"{latency.n_ticks} ticks x {latency.tick_ms:.3f} ms span the "
+                        f"{window_ms:.0f} ms window; the network integrates each sample "
+                        "as it arrives, so the ticks are NOT added to the window"),
+                    "wall_clock_ms_per_sample_median": wall.get("wall_clock_ms_per_sample"),
+                    "wall_clock_p90_ms": wall.get("wall_clock_p90_ms"),
+                    "n_samples_timed": wall.get("n_samples_timed", 0),
+                },
+                "cnn": {
+                    "algorithmic_ms": cnn_latency.algorithmic_ms,
+                    "algorithmic_basis": (
+                        f"the CNN must BUFFER the whole {window_ms:.0f} ms window "
+                        f"({cnn_samples} samples at {base_rate} Hz on the "
+                        "resample_common view) before its single forward pass"),
+                    "per_width": {
+                        width_key: {
+                            "wall_clock_ms_per_sample_median":
+                                w.get("wall_clock_ms_per_sample"),
+                            "wall_clock_p90_ms": w.get("wall_clock_p90_ms"),
+                            "n_samples_timed": w.get("n_samples_timed", 0),
+                        }
+                        for width_key, w in cnn_wall.items()
+                    },
+                },
+                "algorithmic_verdict_c3": (
+                    "NOT SUPPORTED at matched window length. Both models wait the same "
+                    f"{window_ms:.0f} ms of signal before a prediction exists: the SNN's "
+                    f"{latency.n_ticks} ticks SPAN the window rather than following it, "
+                    "and the CNN buffers the same window for one forward pass. The "
+                    "algorithmic latencies are equal, so there is no SNN latency "
+                    "advantage on this axis. No asymmetry was found in the code: the "
+                    "readout averages the LAST average_last ticks of the window "
+                    "(src/sie/models/readout.py:40-44), so the SNN has no valid earlier "
+                    "readout in the reported path, and the CNN's resample_common view is "
+                    "computed on the already-buffered window "
+                    "(src/sie/pipeline.py:163-171), so it needs no buffer the SNN does "
+                    "not. A shorter-window SNN would be a different experiment with a "
+                    "different R2 and has not been run."
+                ),
+                "wall_clock_caveat": (
+                    "Software wall-clock on CPU, NOT hardware latency, and NOT a "
+                    "neuromorphic figure: the SNN number times a Python/PyTorch "
+                    "simulation of Loihi semantics, which is faithful, not fast. It is "
+                    "never added to the algorithmic figure. The machine was also under "
+                    "concurrent load during measurement (see machine_load); both models "
+                    "were timed under that same load, back to back, so the comparison is "
+                    "like-for-like, but the absolute numbers need a quiet-machine re-run "
+                    "before they go in a paper."
+                ),
+            },
         },
         "lava_simulation": simulation_status(),
+        "machine_load": {
+            "logical_cpus": os.cpu_count(),
+            "note": args.timing_note,
+        },
         "estimate_disclaimer": energy_cfg.get(
             "estimate_disclaimer",
             "Energy is ESTIMATED from published per-operation figures, not measured "
@@ -209,6 +379,28 @@ def main() -> int:
 
     comparisons = []
     max_gap = float((energy_cfg.get("fairness") or {}).get("max_r2_gap", 0.02))
+    # WHAT THE GATE IS AND IS NOT MEASURING. The R2 values on both sides come from
+    # results/snn_training.json and results/cnn_training.json, where they were
+    # computed over the FULL test split at training time. They are NOT recomputed
+    # here and they do NOT depend on --batches: growing the SynOps sample changes
+    # the ENERGY number and therefore the ratio, and changes nothing about the
+    # accuracy matching. Anyone re-running with a bigger --batches and reporting a
+    # new ratio must not imply the accuracy match was re-measured.
+    payload["fairness_gate"] = {
+        "max_r2_gap": max_gap,
+        "match_on": (energy_cfg.get("fairness") or {}).get("match_on", "mean_r2"),
+        "snn_r2_source": "results/snn_training.json -> test.mean_r2_active_dofs",
+        "cnn_r2_source": "results/cnn_training.json -> <width>.test.mean_r2_active_dofs",
+        "r2_measured_over": "the full test split, at training time",
+        "r2_depends_on_energy_sample": False,
+        "note": (
+            "The gate compares accuracies that were measured over the whole test set "
+            "when each model was trained. Changing --batches changes only how many "
+            "predictions the SynOps/energy are counted over; it cannot move either R2 "
+            "and therefore cannot change which comparisons pass the gate. What changes "
+            "is the energy per prediction, hence the ratio at an already-matched point."
+        ),
+    }
     for width_key, cnn_payload in cnn_results.items():
         cnn_r2 = float(cnn_payload["test"]["mean_r2_active_dofs"])
         cnn_result = energy_mod.ann_energy(
@@ -247,6 +439,10 @@ def main() -> int:
     print("=" * 78)
     print("ENERGY AND LATENCY")
     print("=" * 78)
+    print(f"  counted over        n_predictions = {n_predictions}"
+          f" ({n_batches_counted} batches x {batch_size})"
+          + ("  = the ENTIRE test split" if batch_cap is None
+             else f"  -- CAPPED, of {n_test_windows} available"))
     print(f"  SynOps/prediction   hidden {hidden_synops:.3e} + encoder "
           f"{encoder_synops_per_pred:.3e} = {hidden_synops + encoder_synops_per_pred:.3e}")
     print(f"  neuron updates      {per_prediction['neuron_updates_per_prediction']:.3e}"
@@ -271,6 +467,39 @@ def main() -> int:
                   f"{entry['why_withheld']}")
     print()
     print(latency.summary())
+
+    # ------------------------------------------------- SNN vs CNN latency
+    print()
+    print("-" * 78)
+    print("LATENCY, SNN vs CNN")
+    print("-" * 78)
+    print(f"  protocol            cpu, batch {batch_size}, {timing_n} batches "
+          f"({timing_warmup} warm-up discarded), median ms/sample + p90")
+    print(f"  {'model':<16}{'algorithmic':>13}{'wall median':>14}{'wall p90':>11}"
+          f"{'n timed':>10}")
+    print(f"  {'SNN (multi-rate)':<16}{latency.algorithmic_ms:>10.1f} ms"
+          f"{wall.get('wall_clock_ms_per_sample', float('nan')):>11.2f} ms"
+          f"{wall.get('wall_clock_p90_ms', float('nan')):>8.2f} ms"
+          f"{wall.get('n_samples_timed', 0):>10}")
+    for width_key in sorted(cnn_wall, key=float):
+        w = cnn_wall[width_key]
+        print(f"  {'CNN x' + width_key:<16}{cnn_latency.algorithmic_ms:>10.1f} ms"
+              f"{w['wall_clock_ms_per_sample']:>11.2f} ms"
+              f"{w['wall_clock_p90_ms']:>8.2f} ms"
+              f"{w['n_samples_timed']:>10}")
+    print()
+    print("  ALGORITHMIC -- C3 IS NOT SUPPORTED at matched window length. Both models")
+    print(f"  wait the same {window_ms:.0f} ms of signal: the SNN's {latency.n_ticks} ticks SPAN")
+    print("  the window, the CNN buffers the same window for one forward pass. Equal.")
+    print("  No asymmetry exists in the code -- readout.py:40-44 averages the LAST ticks,")
+    print("  so there is no early SNN readout; pipeline.py:163-171 resamples the CNN's")
+    print("  view from the already-buffered window, so it needs no extra buffer.")
+    print()
+    print("  WALL CLOCK -- software wall-clock on CPU, NOT hardware latency. The SNN")
+    print("  figure times a Python simulation of Loihi semantics: faithful, not fast.")
+    print("  Never added to the algorithmic figure.")
+    if args.timing_note:
+        print(f"  machine load: {args.timing_note}")
     print()
     print(f"  {payload['estimate_disclaimer']}")
     if not payload["lava_simulation"]["available"]:
