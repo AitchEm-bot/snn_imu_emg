@@ -12,14 +12,22 @@
 The question bundles three separable claims. Keep them separate in the paper, because
 they need different evidence and they fail independently.
 
-| # | Claim | Evidence needed | Falsifiable by |
-|---|-------|-----------------|----------------|
-| C1 | Modality-specific spike encoders **reconcile** mismatched sampling rates | SNN trained on natively-sampled multi-rate streams matches or beats an SNN trained on a common-rate resampled version | Resampling-to-common-rate does just as well |
-| C2 | The SNN uses **less energy** than standard AI | SynOps × E_AC vs MACs × E_MAC, at matched task accuracy | Energy advantage vanishes once accuracy is matched |
-| C3 | The SNN has **lower latency** | End-to-end time from first input sample to 18-DOF prediction | CNN with a short window is faster |
+| # | Claim | Evidence needed | Falsifiable by | **Outcome** |
+|---|-------|-----------------|----------------|-------------|
+| C1 | Modality-specific spike encoders **reconcile** mismatched sampling rates | SNN trained on natively-sampled multi-rate streams matches or beats an SNN trained on a common-rate resampled version | Resampling-to-common-rate does just as well | **NOT SUPPORTED** |
+| C2 | The SNN uses **less energy** than standard AI | SynOps × E_AC vs MACs × E_MAC, at matched task accuracy | Energy advantage vanishes once accuracy is matched | **SUPPORTED, 4.4×–5.7×** |
+| C3 | The SNN has **lower latency** | End-to-end time from first input sample to 18-DOF prediction | CNN with a short window is faster | **NOT SUPPORTED** |
 
-**C1 is the novelty.** C2 and C3 are the standard neuromorphic claims and are the ones
-reviewers attack. Section 7 is written specifically to survive that attack.
+**C1 was the intended novelty, and the ablation falsified it.** Decimating every
+stream to the slowest rate (74 Hz) matches multi-rate clocking on accuracy at
+2.51× less estimated energy; multi-rate sits on the controls' accuracy–energy
+line to within 0.08 seed SD. See §4.3 and `RESULTS.md §5`. C3 fails too: both
+architectures wait the same 200 ms window (§8). **C2 is what survives**, and §7
+is written to make it survive scrutiny.
+
+The design below is described as built. Where a section states a rationale the
+results later contradicted, the contradiction is noted inline rather than the
+rationale being quietly deleted.
 
 ---
 
@@ -59,7 +67,9 @@ distributed files**. Step one of the pipeline is therefore not "downsampling" in
 usual sense — it is *decimating each modality back to its native rate* to restore the
 mismatch we intend to study. Without this step there is no research question.
 
-Post-decimation, one file drops from ~1.0 GB to **~50 MB** (float32).
+Post-decimation, one file drops from ~1.0 GB to **~154 MB** (float32) — a **6.5×**
+reduction, 2.25 GB → 345 MB across subject 1. (Earlier drafts claimed ~50 MB and
+"20× smaller"; both were wrong.)
 
 ### 2.3 Chosen input streams
 
@@ -84,7 +94,7 @@ ninapro.hevs.ch                                                   [~1 GB/file]
   data/raw/S{n}_E1_A{k}.mat            2 kHz × 182 cols, float64
       │  scripts/01_decimate_cache.py  (polyphase anti-aliased resample)
       ▼
-  data/interim/S{n}_A{k}.npz           NATIVE rates, float32     [~50 MB/file]
+  data/interim/S{n}_A{k}.npz           NATIVE rates, float32    [~154 MB/file]
       │   emg  1111 Hz    acc  148 Hz    gyro 148 Hz
       │   mag    74 Hz    glove 100 Hz (target)
       │
@@ -171,11 +181,36 @@ the mechanism that makes C2 true rather than coincidental.
 1. `phase_accumulator` @ native rates ← proposed
 2. `resample_common` @ 1111 Hz (upsample slow streams) ← wastes energy on fake samples
 3. `resample_common` @ 74 Hz (downsample fast streams) ← destroys EMG information
-4. EMG-only, IMU-only ← is fusion earning its keep?
+4. EMG-only, IMU-only ← is fusion earning its keep? *(not run)*
 
 If (1) does not beat (2) and (3) on the accuracy-per-joule plane, C1 is not supported.
 Report that outcome honestly; it is still a publishable negative result on a claim the
 field asserts more often than it tests.
+
+### 4.4 The ablation was run, and C1 is not supported
+
+3 arms × 3 seeds, 4,000 windows, 60 epochs / patience 10 (`RESULTS.md §5`):
+
+| arm | test R² | est. energy nJ/pred | R² per MSynOp |
+|---|---|---|---|
+| resample_common (1111 Hz) | 0.8250 ± 0.0069 | 2,251.3 | 0.362 |
+| **phase_accumulator** | **0.8143 ± 0.0046** | **1,499.9** | **0.529** |
+| downsample_common (74 Hz) | 0.8006 ± 0.0171 | 596.7 | **1.235** |
+
+Arm (1) beats (2) — same accuracy, 1.50× less energy — so the argument in §4.2
+against upsampling holds. But it **loses to (3)**: 74 Hz decimation matches its
+accuracy (bands overlap) at **2.51× less energy** and 2.34× better
+accuracy-per-SynOp.
+
+**The prediction in §4.3 that downsampling "destroys EMG information" is not
+borne out at this task and window length.** Losing EMG bandwidth costs ~0.014
+mean R², which the energy saving more than pays for.
+
+More decisive than the overlap test: the three arms lie on a straight line in the
+accuracy–energy plane. Interpolating the two controls at phase_accumulator's
+energy budget predicts R² 0.8139; it scores 0.8143 — **+0.0004, or 0.08 seed SD**.
+Multi-rate encoding buys exactly the accuracy its energy budget buys and does not
+move the frontier.
 
 ---
 
@@ -385,10 +420,28 @@ described in §4 could not both be true.
 
 **Wall-clock latency** — measured, implementation-dependent: `time.perf_counter()` from
 the first raw sample entering the encoder to the 18-DOF vector leaving the readout,
-`n=1000` windows, reported as median + p95. On the Lava CPU backend this will be *worse*
+reported as median + p90. On the Lava CPU backend this will be *worse*
 than the CNN — Lava's CPU simulator is not a fast inference engine. **Say so plainly.**
 The honest framing is: *algorithmic* latency is what neuromorphic hardware would deliver;
 *wall-clock* on a CPU simulator measures the simulator, not the method.
+
+### 8.1 Measured: C3 is not supported
+
+| model | algorithmic | software wall clock (median) |
+|---|---|---|
+| SNN (multi-rate) | **200.0 ms** | 23.26 ms/sample |
+| CNN ×0.25 | **200.0 ms** | **0.11 ms/sample** |
+
+**Both models wait the same 200 ms of signal**, so there is no algorithmic
+latency advantage at matched window length. The asymmetry this section implicitly
+assumed — that an event-driven network yields a prediction sooner — does not
+exist in this implementation: `readout.py:40-44` averages the **last** 8 membrane
+voltages, so no valid output exists before the final tick, and `pipeline.py:163-171`
+builds the CNN's view from the already-buffered window. In software the CNN is
+~212× faster, which measures the simulator rather than the method.
+
+A latency claim would need a shorter window, an anytime readout, or event-driven
+silicon. Deferred to future work; **no advantage is claimed here.**
 
 ---
 
@@ -465,7 +518,7 @@ snn_imu_emg/
 
 ```
 00_download_db8.py           fetch S1 (3 files, ~3 GB)
-01_decimate_cache.py         2 kHz → native rates, cache ~50 MB/file, evict raw
+01_decimate_cache.py         2 kHz → native rates, cache ~154 MB/file, evict raw
 02_encode_preview.py         sanity: spike rasters, firing rates, θ calibration
 03_train_snn.py              SLAYER training (CPU default)
 04_train_cnn.py              baseline, matched accuracy target
@@ -551,12 +604,16 @@ arrays.
 | | value |
 |---|---|
 | test mean R² (18 DOFs) | **0.8221** |
-| test RMSE | 0.423 |
-| test MAE | 0.279 |
+| test RMSE | 0.423 *(standardized units, NOT degrees — targets are z-scored)* |
+| test MAE | 0.279 *(standardized units)* |
+| worst / best DOF R² | **0.489 (DOF 8)** / 0.941 |
 
 `energy.yaml → fairness.max_r2_gap` refuses a ratio unless the CNN is within
-0.02 R². The width sweep found two qualifying points, and the ratio at the closest
-is **5.7×**.
+0.02 R². **Three widths qualify, and the SNN sits between two of them** — ×0.20 at
+0.8163 (gap 0.0058) and ×0.25 at 0.8280 (gap 0.0059). The two gaps differ by
+0.0001, so neither is meaningfully "the closest," and the accuracy-matched answer
+is a **bracket: 4.4×–5.7×**, not a point. An earlier draft said 5.7× because ×0.20
+had not been trained yet.
 
 **Why the gate is the important part.** The unmatched comparisons available in the
 same table are 14×, 39× and 121×. Any of them could have been the headline by
@@ -566,7 +623,13 @@ without a stated accuracy-matching criterion should be assumed to be one of thes
 
 **What the comparison does not favour.** CNN ×0.25 reaches slightly higher accuracy
 than the SNN with 7× fewer parameters (32k vs 221k). The SNN is not the more
-compact learner; the 5.7× rests entirely on sparse event-driven arithmetic.
+compact learner.
+
+**And the win is mostly generic.** 5.72× decomposes as **5.111× × 1.119×** —
+E_MAC/E_AC times the op-count ratio. **≈89% is that an accumulate is cheaper than
+a multiply-accumulate**, a property of any spiking network. Saying the advantage
+"rests on sparse event-driven arithmetic" is right; attributing it to multi-rate
+encoding is not, and §4.4 shows multi-rate contributes nothing on this plane.
 
 ### 13.5 What an independent audit corrected
 
@@ -578,8 +641,9 @@ matter most:
   exist (`EnergyResult.energy_nj`) and on calling `.eval()` on a lambda. Every
   energy and latency figure in the first draft of `RESULTS.md` was hand
   arithmetic presented as pipeline output.
-- **Encoder SynOps were not counted at all** — and they are 2.24x the hidden-layer
-  term, the single largest cost.
+- **Encoder SynOps were not counted at all** — and they are **2.74x** the
+  hidden-layer term, the single largest cost. (This section previously said
+  2.24x; 2.74x is the measured value over the full test split.)
 - **Gated ticks were being charged.** `SynOpsCounter` derived neuron updates from
   tensor shapes, so a branch that slept through 94% of ticks paid for all of them.
   The C1 saving appeared in no reported number, while a test named
@@ -589,6 +653,38 @@ matter most:
 That last one is the instructive one. The mechanism was correct, the test was
 correct, and the number was wrong, because the test and the number came from
 different code. There is now a second test asserting it on the reporting path.
+
+### 13.6 The fixed-point cross-check was run, and it passed
+
+§13.1 said the float32-vs-fixed-point gap was "a real gap ... labelled as one
+rather than closed by assumption." It has now been measured rather than labelled.
+Python 3.10.11 + lava-nc 0.10.0 + lava-dl 0.6.0, 687 windows × 222 ticks, Lava's
+`Loihi2SimCfg(select_tag="fixed_pt")` CPU backend:
+
+| | torch fp32 | lava fixed | rel diff |
+|---|---|---|---|
+| total spikes | 3,614,016 | 3,608,641 | **0.0015** |
+| energy nJ/pred | 1,490.0 | 1,489.3 | **−0.047%** |
+| mean R² | 0.8207 | 0.8204 | −0.00036 |
+
+`verify_equivalence` passes at rel tol 0.02 (worst layer 0.0051). Negative
+controls confirm it can fail: an ungated graph fails 7 of 9 layers, 4-bit weights
+8 of 9.
+
+**This firms up energy fidelity, not latency.** The operation counts behind the
+energy figure are no longer float32 proxies. The joules-per-operation remain
+published constants, and the 200 ms algorithmic latency still comes from the clock
+grid alone — the simulation's own runtime measures the laptop.
+
+**A caveat that bounds §4's mechanism.** Branch gating is an *idealisation of an
+event-driven substrate*. Real Loihi-1 updates every compartment every timestep,
+and stock Lava LIF cannot hold state, so gating needed a custom Process. The
+126,144-vs-220,224 neuron-update saving would **not** be realized on Loihi-1 as
+specified; charging all 220,224 gives 1,574.7 nJ and a bracket of 4.2×–5.4×. The
+small size of that change is further evidence the headline is carried by
+accumulate-vs-MAC arithmetic, not by gating.
+
+---
 
 ## References
 

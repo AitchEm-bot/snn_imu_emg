@@ -41,18 +41,38 @@ lava-dl 0.6.0    requires_python  >=3.10,<3.11
 This machine has 3.14.5 and 3.11.9. To enable the hardware-faithful simulation:
 
 ```powershell
-winget install Python.Python.3.10
-py -3.10 -m venv .venv310
-.venv310\Scripts\pip install lava-nc lava-dl
-.venv310\Scripts\python scripts\05_run_lava_sim.py
+winget install Python.Python.3.10          # worked without elevation on Win 11
+py -3.10 -m venv ..\.venv310               # OUTSIDE the repo -- see note below
+..\.venv310\Scripts\pip install lava-nc lava-dl pyyaml
+..\.venv310\Scripts\python scripts\05_run_lava_sim.py
 ```
 
+**Both venvs live outside the repository**, alongside `..\.venv311`. A venv is
+~28,000 files; inside the working tree it is invisible to git (it is in
+`.gitignore`) but *not* to IDE file watchers, search indexers or antivirus,
+which walk it on every change and make the editor crawl. Keeping it one level up
+costs nothing and removes the problem at the source.
+
+Installed and verified here: **Python 3.10.11, lava-nc 0.10.0, lava-dl 0.6.0**
+(pulling torch 2.3.1+cpu, numpy 1.26.4). Lava's CPU runtime ran natively on
+Windows 11 — the WSL2 fallback below was not needed.
+
 **What you lose without it:** SynOps are counted from the float32 PyTorch model
-rather than from fixed-point hardware semantics. The counts are close but not
-identical, and every energy figure is labelled an estimate either way (they are
-derived from published per-operation constants, not measured on a chip). The
-script reports the gap and exits 0 rather than failing — it is a fidelity check,
-not a correctness gate.
+rather than from fixed-point hardware semantics. Every energy figure is labelled
+an estimate either way (they are derived from published per-operation constants,
+not measured on a chip). The script reports the gap and exits 0 rather than
+failing — it is a fidelity check, not a correctness gate.
+
+**How large is that gap? Measured: −0.047% on energy, −0.0004 on R².**
+`verify_equivalence` compares per-layer spike counts float32-vs-fixed-point over
+687 windows × 222 ticks and passes at rel tol 0.02 (total 3,614,016 vs 3,608,641;
+worst layer 0.0051). Negative controls confirm it can fail — an ungated graph
+fails 7 of 9 layers, 4-bit weights 8 of 9. So the fixed-point step is worth
+running for fidelity, but it does not move any headline number.
+
+**This is a simulator, not a chip.** Lava reproduces Loihi-1 semantics (8-bit
+synapses, 24-bit membrane state, 12-bit decay), not its silicon or its timing. It
+firms up **energy** fidelity and says nothing about latency.
 
 **If Lava misbehaves on Windows** — its CPU backend is developed primarily on
 Linux — fall back to WSL2:
@@ -72,7 +92,7 @@ so transfers resume.
 ```powershell
 python scripts/00_download_db8.py --dry-run    # list files + total size
 python scripts/00_download_db8.py              # subject 1, 3 files, ~3 GB
-python scripts/01_decimate_cache.py            # -> ~50 MB/file, evicts raw
+python scripts/01_decimate_cache.py            # -> ~154 MB/file (6.5x), evicts raw
 ```
 
 Each raw `.mat` is ~1.0 GB because NinaPro ships every channel upsampled to
@@ -104,14 +124,20 @@ Scale beyond the prototype by editing `configs/data.yaml → scope.subjects`
 
 ## The three claims
 
-| | Claim | Where it is tested |
-|---|---|---|
-| **C1** | Modality-specific encoders reconcile mismatched rates | `07_ablation_rates.py` |
-| **C2** | Lower energy than standard AI | `06_energy_latency_report.py` |
-| **C3** | Lower latency | `metrics/latency.py` |
+| | Claim | Where it is tested | Outcome |
+|---|---|---|---|
+| **C1** | Modality-specific encoders reconcile mismatched rates | `07_ablation_rates.py` | **NOT SUPPORTED** |
+| **C2** | Lower energy than standard AI | `06_energy_latency_report.py` | **4.4×–5.7×** at matched accuracy |
+| **C3** | Lower latency | `metrics/latency.py` | **NOT SUPPORTED** — 200 ms both |
 
-C1 is the novelty. C2 and C3 are the standard neuromorphic claims and the ones
-reviewers attack — ARCHITECTURE.md §7 and §8 are written to survive that.
+C1 was the intended novelty. The ablation (3 arms × 3 seeds) falsified it:
+decimating every stream to 74 Hz matches multi-rate clocking on accuracy at
+**2.51× less estimated energy**, and multi-rate sits on the controls'
+accuracy–energy line to within 0.08 seed SD. C3 fails because both architectures
+wait the same 200 ms window. **C2 is what survives** — and ~89% of even that is
+the generic fact that an accumulate is cheaper than a multiply-accumulate.
+
+Read `RESULTS.md` for the numbers and `ARCHITECTURE.md` §7–§8 for the reasoning.
 
 ---
 
@@ -121,8 +147,11 @@ reviewers attack — ARCHITECTURE.md §7 and §8 are written to survive that.
   which sets the SynOps, which sets the joules. Never report one hand-picked
   value — sweep `encoders.yaml → delta.sweep_percentiles` and report the
   accuracy–energy curve.
-- **Wall-clock latency will lose to the CNN.** Lava's CPU simulator is not an
-  inference engine. Report algorithmic latency separately and label both.
+- **Wall-clock latency loses to the CNN, and so does algorithmic latency.**
+  Measured: 200.0 ms algorithmic for *both* models (they wait the same window),
+  and 23.26 vs 0.11 ms/sample in software — the CNN is ~212× faster. The software
+  figure measures a Python simulation of Loihi semantics, not the method. Report
+  the two separately, label both, and **claim no latency advantage.**
 - **Every joule here is an estimate**, derived from operation counts and published
   per-operation energies. No Loihi silicon is involved. That belongs in the
   abstract, not a footnote.
@@ -140,26 +169,34 @@ reviewers attack — ARCHITECTURE.md §7 and §8 are written to survive that.
 ## Status
 
 Everything below has been run end to end on subject 1 (3 acquisitions, 2.25 GB
-raw → 330 MB decimated cache).
+raw → 345 MB decimated cache).
 
 | step | state |
 |---|---|
 | `00_download_db8.py` | works — direct HTTP, no login, resumable. 2.25 GB in ~7 min |
-| `01_decimate_cache.py` | works — 2 kHz → native rates, 20× smaller |
+| `01_decimate_cache.py` | works — 2 kHz → native rates, **6.5× smaller** (345 MB) |
 | `02_encode_preview.py` | works — duty cycles emg 1.000 / acc 0.131 / mag 0.063 |
 | `03_train_snn.py` | works — **test mean R² 0.822** (18 DOFs, 45 epochs, CPU) |
-| `04_train_cnn.py` | works — width sweep found matched points at x0.25 and x0.35 |
-| `05_run_lava_sim.py` | skips cleanly without Python 3.10, reports the gap |
-| `06_energy_latency_report.py` | works — **5.7x energy ratio at matched accuracy** |
-| `07_ablation_rates.py` | controls repaired (they raised before); not yet run to completion |
+| `04_train_cnn.py` | works — 8 widths; matched points at **x0.20, x0.25**, x0.35 |
+| `05_run_lava_sim.py` | **works** — fixed-point equivalence PASSES (rel diff 0.0015) |
+| `06_energy_latency_report.py` | works — **4.4x–5.7x** at matched accuracy, n=687 |
+| `07_ablation_rates.py` | **run to completion**, 3 arms x 3 seeds — **C1 not supported** |
+| `08_aggregate_ablation.py` | works — per-arm mean±std, verdict, figure |
 | `tests/` | 20 passing |
 
-The SNN converged at 45 epochs (val R² plateaued ~0.851, test 0.822). Two CNN
-widths land inside the 0.02 fairness limit, so the energy comparison is legitimate:
-**5.7x lower estimated energy at matched accuracy**. Read `RESULTS.md §3` for the
-four caveats that bound that number — in particular, the unmatched comparisons
+The SNN converged at 45 epochs (val R² ~0.851, test 0.822). **Three** CNN widths
+land inside the 0.02 fairness limit, and the SNN sits *between* two of them —
+x0.20 at 0.8163 (gap 0.0058) and x0.25 at 0.8280 (gap 0.0059). Because those gaps
+differ by 0.0001, the accuracy-matched answer is a **bracket, 4.4x–5.7x**, not a
+point; quoting either end alone selects a number rather than reports one.
+
+`RESULTS.md §3` gives the four caveats that bound it. The unmatched comparisons
 would have given 14x, 39x or 121x, and the gate exists to stop any of those
 becoming the headline.
+
+**Every energy figure is an estimate** from operation counts × published
+per-operation constants. No neuromorphic silicon was used. The counts are now
+cross-checked at fixed point in the Loihi simulator (−0.047% energy, −0.0004 R²).
 
 
 ## Layout
