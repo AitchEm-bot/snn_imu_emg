@@ -15,6 +15,12 @@ results/logs/*
 # python
 .venv/
 venv/
+# Python 3.10 + lava-nc/lava-dl, for scripts/05_run_lava_sim.py only (README).
+# It now lives OUTSIDE the repo at ..\.venv310, alongside ..\.venv311 -- a venv is
+# ~28,000 files, and while .gitignore hides it from git it does NOT hide it from
+# IDE file watchers, search indexers or antivirus, which walk it on every change.
+# This entry stays as a guard in case someone recreates it in the working tree.
+.venv310/
 __pycache__/
 *.py[cod]
 *.egg-info/

@@ -52,8 +52,8 @@ ruff>=0.4
 # OPTIONAL -- scripts/05_run_lava_sim.py ONLY. Install into a SEPARATE 3.10 venv:
 #
 #   winget install Python.Python.3.10
-#   py -3.10 -m venv .venv310
-#   .venv310\Scripts\pip install lava-nc==0.10.0 lava-dl==0.6.0
+#   py -3.10 -m venv ..\.venv310          # OUTSIDE the repo: ~28k files otherwise
+#   ..\.venv310\Scripts\pip install lava-nc==0.10.0 lava-dl==0.6.0 pyyaml
 #
 # Do NOT add these to the main environment; pip will refuse on 3.11 anyway.
 #
