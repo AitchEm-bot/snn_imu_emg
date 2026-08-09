@@ -1,0 +1,545 @@
+{
+  "_what": "Aggregate of the multi-seed C1 rate ablation (results/ablation/<arm>_seed<seed>.json), produced by scripts/08_aggregate_ablation.py.",
+  "_energy_disclaimer": "ALL ENERGY FIGURES ARE ESTIMATED, NOT HARDWARE-MEASURED. Energy figures are model-based estimates derived from operation counts and published per-operation energies. No Intel Loihi silicon was used. They are not measurements.",
+  "_statistics": "mean +/- sample standard deviation (ddof=1) across seeds. std is null when n < 2.",
+  "generated_utc": "2026-08-08T21:39:13+00:00",
+  "source_dir": "C:\\Users\\MIS\\Desktop\\Coding\\Research_Projects\\snn_imu_emg\\results\\ablation",
+  "completeness": {
+    "expected_arms": [
+      "phase_accumulator",
+      "resample_common",
+      "downsample_common"
+    ],
+    "expected_seeds": [
+      20260801,
+      20260802,
+      20260803
+    ],
+    "n_expected": 9,
+    "n_found": 9,
+    "complete": true,
+    "missing": {},
+    "present": {
+      "phase_accumulator": [
+        20260801,
+        20260802,
+        20260803
+      ],
+      "resample_common": [
+        20260801,
+        20260802,
+        20260803
+      ],
+      "downsample_common": [
+        20260801,
+        20260802,
+        20260803
+      ]
+    },
+    "unexpected_arms": []
+  },
+  "energy_model": {
+    "active_set": "cmos_45nm",
+    "label": "45nm CMOS (Horowitz, ISSCC 2014)",
+    "e_ac_pj": 0.9,
+    "e_neuron_update_pj": 0.9,
+    "source": "configs\\energy.yaml",
+    "formula": "E_pred = total_synops_per_prediction * e_ac_pj + neuron_updates_per_prediction * e_neuron_update_pj",
+    "estimate_disclaimer": "Energy figures are model-based estimates derived from operation counts and published per-operation energies. No Intel Loihi silicon was used. They are not measurements."
+  },
+  "arms": {
+    "downsample_common": {
+      "role": "control (all streams down to 74 Hz)",
+      "seeds_present": [
+        20260801,
+        20260802,
+        20260803
+      ],
+      "n_runs": 3,
+      "source_files": [
+        "downsample_common_seed20260801.json",
+        "downsample_common_seed20260802.json",
+        "downsample_common_seed20260803.json"
+      ],
+      "test_mean_r2": {
+        "mean": 0.8006124414711963,
+        "std": 0.017113698489230382,
+        "n": 3,
+        "values": [
+          0.8136631394525807,
+          0.806937700934165,
+          0.7812364840268431
+        ]
+      },
+      "total_synops_per_prediction": {
+        "mean": 648161.6787967006,
+        "std": 7133.263359290194,
+        "n": 3,
+        "values": [
+          656269.9330422125,
+          642852.3202328966,
+          645362.7831149927
+        ]
+      },
+      "neuron_updates_per_prediction": {
+        "mean": 14880.0,
+        "std": 0.0,
+        "n": 3,
+        "values": [
+          14880.0,
+          14880.0,
+          14880.0
+        ]
+      },
+      "r2_per_msynop": {
+        "mean": 1.235204768321566,
+        "std": 0.022709720790425204,
+        "n": 3,
+        "values": [
+          1.239829982276888,
+          1.2552458403538505,
+          1.2105384823339589
+        ]
+      },
+      "estimated_energy_pj_per_prediction": {
+        "mean": 596737.5109170305,
+        "std": 6419.937023361211,
+        "n": 3,
+        "values": [
+          604034.9397379913,
+          591959.0882096069,
+          594218.5048034934
+        ]
+      },
+      "estimated_energy_nj_per_prediction": {
+        "mean": 596.7375109170306,
+        "std": 6.419937023361183,
+        "n": 3,
+        "values": [
+          604.0349397379913,
+          591.959088209607,
+          594.2185048034934
+        ]
+      },
+      "epochs_run": {
+        "mean": 44.666666666666664,
+        "std": 21.571586249817916,
+        "n": 3,
+        "values": [
+          60.0,
+          54.0,
+          20.0
+        ]
+      },
+      "epochs_requested": {
+        "mean": 60.0,
+        "std": 0.0,
+        "n": 3,
+        "values": [
+          60.0,
+          60.0,
+          60.0
+        ]
+      },
+      "hit_epoch_ceiling_seeds": [
+        20260801
+      ],
+      "hit_epoch_ceiling": true,
+      "best_val_r2": {
+        "mean": 0.8156627740462624,
+        "std": 0.010855194077055525,
+        "n": 3,
+        "values": [
+          0.8243773335050477,
+          0.8191079028251456,
+          0.8035030858085941
+        ]
+      },
+      "test_worst_dof_r2": {
+        "mean": 0.5296865966351277,
+        "std": 0.03208087325924204,
+        "n": 3,
+        "values": [
+          0.5102538626156303,
+          0.5667152148422998,
+          0.5120907124474532
+        ]
+      },
+      "test_rmse_mean": {
+        "mean": 0.45266138743595236,
+        "std": 0.02026486403376494,
+        "n": 3,
+        "values": [
+          0.4365882778195939,
+          0.4459702107571586,
+          0.4754256737311045
+        ]
+      },
+      "n_ticks": [
+        15
+      ],
+      "base_rate_hz": [
+        74
+      ],
+      "n_predictions": [
+        687
+      ],
+      "n_parameters": [
+        221458
+      ],
+      "max_windows": [
+        4000
+      ]
+    },
+    "phase_accumulator": {
+      "role": "proposed (per-modality clocks)",
+      "seeds_present": [
+        20260801,
+        20260802,
+        20260803
+      ],
+      "n_runs": 3,
+      "source_files": [
+        "phase_accumulator_seed20260801.json",
+        "phase_accumulator_seed20260802.json",
+        "phase_accumulator_seed20260803.json"
+      ],
+      "test_mean_r2": {
+        "mean": 0.8142842368504235,
+        "std": 0.004573023663828439,
+        "n": 3,
+        "values": [
+          0.8195623804208919,
+          0.8115093498706144,
+          0.8117809802597643
+        ]
+      },
+      "total_synops_per_prediction": {
+        "mean": 1540429.8214459002,
+        "std": 18652.25543091767,
+        "n": 3,
+        "values": [
+          1560611.8748180496,
+          1536851.8719068414,
+          1523825.7176128095
+        ]
+      },
+      "neuron_updates_per_prediction": {
+        "mean": 126144.0,
+        "std": 0.0,
+        "n": 3,
+        "values": [
+          126144.0,
+          126144.0,
+          126144.0
+        ]
+      },
+      "r2_per_msynop": {
+        "mean": 0.5286378924186322,
+        "std": 0.003821552117571885,
+        "n": 3,
+        "values": [
+          0.5251545202527976,
+          0.5280335500803589,
+          0.5327256069227403
+        ]
+      },
+      "estimated_energy_pj_per_prediction": {
+        "mean": 1499916.4393013103,
+        "std": 16787.0298878259,
+        "n": 3,
+        "values": [
+          1518080.2873362447,
+          1496696.2847161575,
+          1484972.7458515286
+        ]
+      },
+      "estimated_energy_nj_per_prediction": {
+        "mean": 1499.91643930131,
+        "std": 16.78702988782595,
+        "n": 3,
+        "values": [
+          1518.0802873362447,
+          1496.6962847161574,
+          1484.9727458515285
+        ]
+      },
+      "epochs_run": {
+        "mean": 57.666666666666664,
+        "std": 3.2145502536643185,
+        "n": 3,
+        "values": [
+          54.0,
+          60.0,
+          59.0
+        ]
+      },
+      "epochs_requested": {
+        "mean": 60.0,
+        "std": 0.0,
+        "n": 3,
+        "values": [
+          60.0,
+          60.0,
+          60.0
+        ]
+      },
+      "hit_epoch_ceiling_seeds": [
+        20260802
+      ],
+      "hit_epoch_ceiling": true,
+      "best_val_r2": {
+        "mean": 0.8443919058435582,
+        "std": 0.0026742168442065277,
+        "n": 3,
+        "values": [
+          0.8461890525584752,
+          0.8413186753881563,
+          0.8456679895840428
+        ]
+      },
+      "test_worst_dof_r2": {
+        "mean": 0.49983232706793473,
+        "std": 0.019382106108053333,
+        "n": 3,
+        "values": [
+          0.5206285121615086,
+          0.48227148006848086,
+          0.49659698897381477
+        ]
+      },
+      "test_rmse_mean": {
+        "mean": 0.43369638696858037,
+        "std": 0.004028806927890097,
+        "n": 3,
+        "values": [
+          0.4290510984011202,
+          0.43580164713149355,
+          0.4362364153731273
+        ]
+      },
+      "n_ticks": [
+        222
+      ],
+      "base_rate_hz": [
+        1111
+      ],
+      "n_predictions": [
+        687
+      ],
+      "n_parameters": [
+        221458
+      ],
+      "max_windows": [
+        4000
+      ]
+    },
+    "resample_common": {
+      "role": "control (all streams up to 1111 Hz)",
+      "seeds_present": [
+        20260801,
+        20260802,
+        20260803
+      ],
+      "n_runs": 3,
+      "source_files": [
+        "resample_common_seed20260801.json",
+        "resample_common_seed20260802.json",
+        "resample_common_seed20260803.json"
+      ],
+      "test_mean_r2": {
+        "mean": 0.8249582607347427,
+        "std": 0.006867538941827617,
+        "n": 3,
+        "values": [
+          0.8284858844970179,
+          0.8293450580967119,
+          0.8170438396104981
+        ]
+      },
+      "total_synops_per_prediction": {
+        "mean": 2281273.1625424554,
+        "std": 44813.73240417775,
+        "n": 3,
+        "values": [
+          2261282.139737991,
+          2332603.161572052,
+          2249934.186317322
+        ]
+      },
+      "neuron_updates_per_prediction": {
+        "mean": 220224.0,
+        "std": 0.0,
+        "n": 3,
+        "values": [
+          220224.0,
+          220224.0,
+          220224.0
+        ]
+      },
+      "r2_per_msynop": {
+        "mean": 0.36168829859543966,
+        "std": 0.005561197983537602,
+        "n": 3,
+        "values": [
+          0.3663788210846668,
+          0.35554485724771834,
+          0.3631412174539338
+        ]
+      },
+      "estimated_energy_pj_per_prediction": {
+        "mean": 2251347.4462882094,
+        "std": 40332.35916376021,
+        "n": 3,
+        "values": [
+          2233355.525764192,
+          2297544.445414847,
+          2223142.3676855895
+        ]
+      },
+      "estimated_energy_nj_per_prediction": {
+        "mean": 2251.3474462882095,
+        "std": 40.33235916376035,
+        "n": 3,
+        "values": [
+          2233.355525764192,
+          2297.5444454148474,
+          2223.1423676855893
+        ]
+      },
+      "epochs_run": {
+        "mean": 59.333333333333336,
+        "std": 1.1547005383792517,
+        "n": 3,
+        "values": [
+          58.0,
+          60.0,
+          60.0
+        ]
+      },
+      "epochs_requested": {
+        "mean": 60.0,
+        "std": 0.0,
+        "n": 3,
+        "values": [
+          60.0,
+          60.0,
+          60.0
+        ]
+      },
+      "hit_epoch_ceiling_seeds": [
+        20260802,
+        20260803
+      ],
+      "hit_epoch_ceiling": true,
+      "best_val_r2": {
+        "mean": 0.8594195775681013,
+        "std": 0.008865664777981916,
+        "n": 3,
+        "values": [
+          0.8492804759513516,
+          0.8657134550320168,
+          0.8632648017209353
+        ]
+      },
+      "test_worst_dof_r2": {
+        "mean": 0.533419855518736,
+        "std": 0.014637344801623507,
+        "n": 3,
+        "values": [
+          0.5442954120970659,
+          0.5391866996986806,
+          0.5167774547604616
+        ]
+      },
+      "test_rmse_mean": {
+        "mean": 0.42139610754264395,
+        "std": 0.007909554564319174,
+        "n": 3,
+        "values": [
+          0.41746580399170335,
+          0.4162215402127124,
+          0.4305009784235161
+        ]
+      },
+      "n_ticks": [
+        222
+      ],
+      "base_rate_hz": [
+        1111
+      ],
+      "n_predictions": [
+        687
+      ],
+      "n_parameters": [
+        221458
+      ],
+      "max_windows": [
+        4000
+      ]
+    }
+  },
+  "verdict": {
+    "rule": "OVERLAP RULE (descriptive, not a significance test): for each pair of arms take the interval [mean - 1 SD, mean + 1 SD] of test_mean_r2 over seeds (sample SD, ddof=1). If the two intervals share any value the pair is called a TIE on accuracy; if they are disjoint, NO TIE. With n=3 seeds this is a description of run-to-run spread ONLY -- no statistical significance is claimed or claimable at this n. An arm with fewer than 2 seeds has no spread estimate at all, so any pair involving it is reported UNDETERMINED rather than separated -- two point estimates are almost always disjoint and calling that NO TIE would be an artefact of the missing seeds.",
+    "overall_accuracy_verdict": "MIXED (across all 3 pairs of arms): separated pairs = resample_common/downsample_common",
+    "pairwise": [
+      {
+        "arms": [
+          "phase_accumulator",
+          "resample_common"
+        ],
+        "accuracy_verdict": "TIE",
+        "verdict_withheld_reason": null,
+        "energy_bands_overlap": false,
+        "delta_mean_r2": -0.01067402388431915
+      },
+      {
+        "arms": [
+          "phase_accumulator",
+          "downsample_common"
+        ],
+        "accuracy_verdict": "TIE",
+        "verdict_withheld_reason": null,
+        "energy_bands_overlap": false,
+        "delta_mean_r2": 0.013671795379227247
+      },
+      {
+        "arms": [
+          "resample_common",
+          "downsample_common"
+        ],
+        "accuracy_verdict": "NO TIE",
+        "verdict_withheld_reason": null,
+        "energy_bands_overlap": false,
+        "delta_mean_r2": 0.024345819263546398
+      }
+    ],
+    "n_seeds_per_arm": {
+      "phase_accumulator": 3,
+      "resample_common": 3,
+      "downsample_common": 3
+    },
+    "significance_claim": "none -- n=3 seeds does not support a significance test"
+  },
+  "c1_reading": [
+    "resample_common matches phase_accumulator on accuracy (bands overlap; mean R2 0.8250 vs 0.8143) but costs 1.50x MORE estimated energy (2,251 vs 1,500 nJ/prediction). C1 is supported against this control on energy at equal accuracy.",
+    "downsample_common MATCHES phase_accumulator on accuracy (bands overlap; mean R2 0.8006 vs 0.8143) at 2.51x LESS estimated energy (597 vs 1,500 nJ/prediction). On the accuracy-per-joule plane C1 is NOT SUPPORTED against this control."
+  ],
+  "harness_consistency_check": {
+    "reference_r2": 0.8221,
+    "reference_source": "RESULTS.md section 2 (SNN, 45 epochs)",
+    "tolerance": 0.02,
+    "seed": 20260801,
+    "observed_r2": 0.8195623804208919,
+    "delta": -0.0025376195791081413,
+    "within_tolerance": true,
+    "arm_mean_r2": 0.8142842368504235,
+    "arm_mean_delta": -0.007815763149576549,
+    "note": "Same recipe, different harness and epoch budget; this is a consistency check, not a replication."
+  },
+  "figures": [
+    "C:\\Users\\MIS\\Desktop\\Coding\\Research_Projects\\snn_imu_emg\\results\\figures\\ablation_accuracy_vs_energy.png",
+    "C:\\Users\\MIS\\Desktop\\Coding\\Research_Projects\\snn_imu_emg\\results\\figures\\ablation_accuracy_vs_energy_dark.png"
+  ],
+  "discovery_notes": []
+}

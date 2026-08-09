@@ -45,6 +45,17 @@ def main() -> int:
     ap.add_argument("--epochs", type=int, default=8)
     ap.add_argument("--arms", nargs="+",
                     default=["phase_accumulator", "resample_common", "downsample_common"])
+    ap.add_argument("--seed", type=int, default=None,
+                    help="overrides snn.yaml -> train.seed. Seeds weight init AND the "
+                         "training loop, so a multi-seed sweep measures run-to-run "
+                         "spread rather than one arbitrary initialisation.")
+    ap.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda"],
+                    help="auto = cuda when available. NOTE: this model is a 222-tick "
+                         "Python loop over ~9 small layers, so it is kernel-launch "
+                         "bound; measured on this machine CUDA runs 953 ms/batch32 "
+                         "against 571 ms single-threaded on CPU. CPU throughput is "
+                         "flat in thread count, so the fast way to run a sweep is N "
+                         "single-threaded CPU processes in parallel, not cuda.")
     ap.add_argument("--out", type=Path, default=ROOT / "results" / "ablation_rates.json")
     args = ap.parse_args()
 
@@ -55,6 +66,14 @@ def main() -> int:
     encoder_cfg = yaml.safe_load(args.encoder_config.read_text(encoding="utf-8"))
     snn_cfg = yaml.safe_load(args.snn_config.read_text(encoding="utf-8"))
     snn_cfg["train"]["epochs"] = args.epochs
+    if args.seed is not None:
+        snn_cfg["train"]["seed"] = int(args.seed)
+    seed = int(snn_cfg["train"]["seed"])
+
+    device = args.device
+    if device == "auto":
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+    log.info("device: %s   seed: %d", device, seed)
 
     results = {}
     for arm in args.arms:
@@ -107,11 +126,20 @@ def main() -> int:
         cfg["branches"] = {m: cfg["branches"][m] for m in prepared["encoders"]
                            if m in cfg["branches"]}
 
+        # Seed BEFORE the model is built. fit() seeds too, but it does so after
+        # construction (train/loops.py), so weight initialisation would otherwise
+        # draw from whatever global RNG state the process happened to be in --
+        # making "three seeds" three identical training recipes over three
+        # uncontrolled initialisations, which is not the quantity we want to
+        # report a std over.
+        torch.manual_seed(seed)
+        np.random.seed(seed)
+
         model = MultiRateSNN(cfg, encoders=prepared["encoders"], clock=prepared["clock"])
         model, history = fit(model, loaders["train"], loaders["val"], cfg,
-                             device="cpu", is_snn=True, arrival_masks=masks, tag=arm)
+                             device=device, is_snn=True, arrival_masks=masks, tag=arm)
         test_report, *_ = run_epoch(model, loaders["test"], None, torch.nn.MSELoss(),
-                                    torch.device("cpu"), train=False, is_snn=True,
+                                    torch.device(device), train=False, is_snn=True,
                                     arrival_masks=masks)
 
         # SynOps over the WHOLE test set, normalised per prediction. The per-layer
@@ -125,6 +153,7 @@ def main() -> int:
         encoder_spikes = {m: 0.0 for m in model.branch_names}
         with torch.no_grad(), counter:
             for inputs, targets, _ in loaders["test"]:
+                inputs = {k: v.to(device) for k, v in inputs.items()}
                 model(inputs, masks)
                 n_pred += targets.shape[0]
                 for m in model.branch_names:
@@ -147,6 +176,17 @@ def main() -> int:
             "neuron_updates_per_prediction": per_pred["neuron_updates_per_prediction"],
             "n_predictions": n_pred,
             "n_parameters": sum(p.numel() for p in model.parameters()),
+            # Provenance, so a run can be placed without reading the shell history.
+            "seed": seed,
+            "device": device,
+            "max_windows": args.max_windows,
+            "epochs_requested": args.epochs,
+            "epochs_run": len(history["history"]),
+            "best_val_r2": history["best_val_r2"],
+            "n_windows": {k: len(v) for k, v in prepared["splits"].items()},
+            "test_r2_per_dof": test_report["r2_per_dof"],
+            "test_worst_dof_r2": test_report["worst_dof_r2"],
+            "test_rmse_mean": test_report["rmse_mean"],
         }
         log.info("  test R2 %.4f   %.3e SynOps/prediction",
                  test_report["mean_r2_active_dofs"], total_synops)

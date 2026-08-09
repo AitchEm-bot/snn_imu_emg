@@ -1,0 +1,53 @@
+{
+  "phase_accumulator": {
+    "duty_cycles": {
+      "emg": 1.0,
+      "acc": 0.13063063063063063,
+      "gyro": 0.13063063063063063,
+      "mag": 0.06306306306306306
+    },
+    "n_ticks": 222,
+    "base_rate_hz": 1111,
+    "test_mean_r2": 0.8032908204747398,
+    "hidden_synops_per_prediction": 448810.90285714285,
+    "encoder_synops_per_prediction": 1121439.4514285715,
+    "total_synops_per_prediction": 1570250.3542857142,
+    "neuron_updates_per_prediction": 126144.0,
+    "n_predictions": 525,
+    "n_parameters": 221458
+  },
+  "resample_common": {
+    "duty_cycles": {
+      "emg": 1.0,
+      "acc": 1.0,
+      "gyro": 1.0,
+      "mag": 1.0
+    },
+    "n_ticks": 222,
+    "base_rate_hz": 1111,
+    "test_mean_r2": 0.8117225786032827,
+    "hidden_synops_per_prediction": 1126277.638095238,
+    "encoder_synops_per_prediction": 1261384.6552380952,
+    "total_synops_per_prediction": 2387662.293333333,
+    "neuron_updates_per_prediction": 220224.0,
+    "n_predictions": 525,
+    "n_parameters": 221458
+  },
+  "downsample_common": {
+    "duty_cycles": {
+      "emg": 1.0,
+      "acc": 1.0,
+      "gyro": 1.0,
+      "mag": 1.0
+    },
+    "n_ticks": 15,
+    "base_rate_hz": 74,
+    "test_mean_r2": 0.8115463687829785,
+    "hidden_synops_per_prediction": 90392.14476190477,
+    "encoder_synops_per_prediction": 547573.76,
+    "total_synops_per_prediction": 637965.9047619047,
+    "neuron_updates_per_prediction": 14880.0,
+    "n_predictions": 525,
+    "n_parameters": 221458
+  }
+}
