@@ -1,0 +1,366 @@
+{
+  "status": "ok",
+  "interpreter": "3.10.11",
+  "n_eval_windows": 687,
+  "n_ticks_per_window": 222,
+  "n_test_windows_available": 687,
+  "max_windows": 4000,
+  "equivalence": {
+    "status": "ok",
+    "passed": true,
+    "tolerance": 0.02,
+    "worst_relative_difference": 0.005056999111141794,
+    "per_layer": [
+      {
+        "layer": "acc_L0",
+        "torch_float32": 542816.0,
+        "lava_fixed_point": 542913.0,
+        "relative_difference": 0.00017869775393503508,
+        "within_tolerance": true
+      },
+      {
+        "layer": "acc_L1",
+        "torch_float32": 307068.0,
+        "lava_fixed_point": 307052.0,
+        "relative_difference": 5.2105722510974765e-05,
+        "within_tolerance": true
+      },
+      {
+        "layer": "emg_L0",
+        "torch_float32": 589618.0,
+        "lava_fixed_point": 588203.0,
+        "relative_difference": 0.0023998588916891955,
+        "within_tolerance": true
+      },
+      {
+        "layer": "emg_L1",
+        "torch_float32": 463516.0,
+        "lava_fixed_point": 461172.0,
+        "relative_difference": 0.005056999111141794,
+        "within_tolerance": true
+      },
+      {
+        "layer": "fusion_L0",
+        "torch_float32": 900629.0,
+        "lava_fixed_point": 899031.0,
+        "relative_difference": 0.001774315506162915,
+        "within_tolerance": true
+      },
+      {
+        "layer": "gyro_L0",
+        "torch_float32": 607856.0,
+        "lava_fixed_point": 607934.0,
+        "relative_difference": 0.00012831986523123898,
+        "within_tolerance": true
+      },
+      {
+        "layer": "gyro_L1",
+        "torch_float32": 54249.0,
+        "lava_fixed_point": 54082.0,
+        "relative_difference": 0.0030783977584840274,
+        "within_tolerance": true
+      },
+      {
+        "layer": "mag_L0",
+        "torch_float32": 97051.0,
+        "lava_fixed_point": 97126.0,
+        "relative_difference": 0.0007727895642497244,
+        "within_tolerance": true
+      },
+      {
+        "layer": "mag_L1",
+        "torch_float32": 51213.0,
+        "lava_fixed_point": 51128.0,
+        "relative_difference": 0.0016597348329525706,
+        "within_tolerance": true
+      }
+    ],
+    "total_spikes_torch_float32": 3614016.0,
+    "total_spikes_lava_fixed_point": 3608641.0,
+    "total_relative_difference": 0.0014872651366236343,
+    "n_windows": 687,
+    "window_ticks": 222,
+    "neuron_updates": 86660928,
+    "simulation": {
+      "spike_counts": {
+        "acc_L0": 542913,
+        "acc_L1": 307052,
+        "emg_L0": 588203,
+        "emg_L1": 461172,
+        "gyro_L0": 607934,
+        "gyro_L1": 54082,
+        "mag_L0": 97126,
+        "mag_L1": 51128,
+        "fusion_L0": 899031
+      },
+      "n_steps": 152538,
+      "window_ticks": 222,
+      "pipeline_depth": 4,
+      "peak_state_uv": {
+        "acc_L0": [
+          999829,
+          8388607
+        ],
+        "acc_L1": [
+          240373,
+          4111301
+        ],
+        "emg_L0": [
+          168792,
+          3852263
+        ],
+        "emg_L1": [
+          447847,
+          8388607
+        ],
+        "gyro_L0": [
+          1690114,
+          8388607
+        ],
+        "gyro_L1": [
+          232555,
+          3749215
+        ],
+        "mag_L0": [
+          759120,
+          6744161
+        ],
+        "mag_L1": [
+          168658,
+          1506535
+        ],
+        "fusion_L0": [
+          277620,
+          4995461
+        ]
+      },
+      "u_wraparound_risk": {},
+      "v_saturated_at_24bit_rail": [
+        "acc_L0",
+        "emg_L1",
+        "gyro_L0"
+      ],
+      "weight_step": {
+        "branch.acc.W0": 0.0034946566960943025,
+        "branch.acc.W1": 0.0027264089096249557,
+        "branch.emg.W0": 0.00361376320283244,
+        "branch.emg.W1": 0.0025605449057000827,
+        "branch.gyro.W0": 0.001136396109588503,
+        "branch.gyro.W1": 0.001922952025894105,
+        "branch.mag.W0": 0.0031386717097965752,
+        "branch.mag.W1": 0.003080164823006457,
+        "fusion.W0": 0.002760591234747819,
+        "readout.W": 0.0007323007883988027
+      },
+      "vth_fixed": {
+        "acc_L0": 358,
+        "acc_L1": 458,
+        "emg_L0": 346,
+        "emg_L1": 488,
+        "gyro_L0": 1100,
+        "gyro_L1": 650,
+        "mag_L0": 398,
+        "mag_L1": 406,
+        "fusion_L0": 453
+      },
+      "du": 1023,
+      "dv": 123,
+      "effective_decays": {
+        "current": 0.75,
+        "voltage": 0.969970703125
+      },
+      "wall_clock_s": 962.807741500088,
+      "wall_clock_caveat": "CPU simulation of Loihi semantics. NOT a latency measurement and never to be reported as one -- it measures this laptop.",
+      "n_windows_total": 687,
+      "n_steps_per_chunk": [
+        28420,
+        28420,
+        28420,
+        28420,
+        28420,
+        10438
+      ],
+      "n_windows_per_chunk": [
+        128,
+        128,
+        128,
+        128,
+        128,
+        47
+      ],
+      "n_chunks": 6
+    }
+  },
+  "spike_counts_fixed_point": {
+    "acc_L0": 542913,
+    "acc_L1": 307052,
+    "emg_L0": 588203,
+    "emg_L1": 461172,
+    "gyro_L0": 607934,
+    "gyro_L1": 54082,
+    "mag_L0": 97126,
+    "mag_L1": 51128,
+    "fusion_L0": 899031
+  },
+  "spike_counts_float32": {
+    "acc_L0": 542816,
+    "acc_L1": 307068,
+    "emg_L0": 589618,
+    "emg_L1": 463516,
+    "fusion_L0": 900629,
+    "gyro_L0": 607856,
+    "gyro_L1": 54249,
+    "mag_L0": 97051,
+    "mag_L1": 51213
+  },
+  "neuron_updates": 86660928,
+  "duty_cycle": {
+    "emg": 1.0,
+    "acc": 0.13063063063063063,
+    "gyro": 0.13063063063063063,
+    "mag": 0.06306306306306306
+  },
+  "disclaimer": "Energy figures are model-based ESTIMATES from operation counts and published per-operation energies (Horowitz ISSCC 2014, 45 nm; Davies et al. IEEE Micro 2018, Loihi 1). NOT HARDWARE-MEASURED. No Loihi silicon was used. The fixed-point simulation firms up the OPERATION COUNT, not the joules per operation, and says nothing about latency.",
+  "energy": {
+    "n_predictions": 687,
+    "constants_45nm": {
+      "label": "45nm CMOS (Horowitz 2014)",
+      "e_mac_pj": 4.6,
+      "e_ac_pj": 0.9,
+      "e_neuron_update_pj": 0.9
+    },
+    "constants_loihi1": {
+      "label": "Intel Loihi (Davies 2018)",
+      "e_mac_pj": NaN,
+      "e_ac_pj": 23.6,
+      "e_neuron_update_pj": 81.0
+    },
+    "encoder_synops_per_prediction": 1121016.26783115,
+    "encoder_synops_identical_in_both_columns": true,
+    "neuron_updates_per_prediction": 126144.0,
+    "neuron_updates_identical_in_both_columns": true,
+    "float32": {
+      "hidden_synops_per_prediction": 408391.49053857353,
+      "total_synops_per_prediction": 1529407.7583697233,
+      "energy_pj_per_prediction_45nm": 1489996.5825327511,
+      "energy_nj_per_prediction_45nm": 1489.996582532751,
+      "energy_nj_per_prediction_loihi1": 46311.68709752547,
+      "mean_r2_active_dofs": 0.8207309139009639
+    },
+    "fixed_point": {
+      "hidden_synops_per_prediction": 407619.11790393014,
+      "total_synops_per_prediction": 1528635.38573508,
+      "energy_pj_per_prediction_45nm": 1489301.4471615723,
+      "energy_nj_per_prediction_45nm": 1489.3014471615722,
+      "energy_nj_per_prediction_loihi1": 46293.459103347894,
+      "mean_r2_active_dofs": 0.8203744868648168
+    },
+    "quantisation_delta": {
+      "energy_pj_per_prediction_45nm": -695.1353711788543,
+      "energy_nj_per_prediction_45nm": -0.6951353711788543,
+      "relative": -0.0004665348762057142,
+      "r2_delta": -0.0003564270361470223,
+      "note": "fixed-point minus float32, same windows, same constants. Positive means quantisation made the network MORE expensive. Only the hidden-layer SynOps move: the encoder term and the neuron-update term are structurally identical in both columns."
+    },
+    "accuracy_float32_full_report": {
+      "mean_r2": 0.8207309139009639,
+      "mean_r2_active_dofs": 0.8207309139009639,
+      "n_active_dofs": 18,
+      "n_dofs": 18,
+      "r2_per_dof": [
+        0.7997505514695061,
+        0.7760582062002462,
+        0.8040176258913804,
+        0.8696072555431745,
+        0.8770618153299399,
+        0.8469317145741158,
+        0.8761857291144655,
+        0.9009433191156214,
+        0.48775284487760484,
+        0.8753158481865657,
+        0.9122105426219694,
+        0.8992303307059557,
+        0.8241645535610127,
+        0.9404779835372818,
+        0.6165683220989304,
+        0.8345082822234245,
+        0.849695954573748,
+        0.7826755705924073
+      ],
+      "worst_dof_r2": 0.48775284487760484,
+      "best_dof_r2": 0.9404779835372818,
+      "rmse_mean": 0.42486093979669665,
+      "mae_mean": 0.2798415667590864,
+      "target_variance_per_dof": [
+        1.1053427882624085,
+        1.0501030323515557,
+        1.1405401044665135,
+        1.0524137799766058,
+        1.0433896759443582,
+        1.1067466597291102,
+        0.9919936243941508,
+        1.087326993562859,
+        1.0727335800841513,
+        0.9624662593219486,
+        1.1449839917384987,
+        1.054636776513754,
+        0.931871315512521,
+        1.2177029325697448,
+        1.496312277112029,
+        0.9647274580084793,
+        1.1226854295340682,
+        0.8425407948334689
+      ]
+    },
+    "accuracy_fixed_point_full_report": {
+      "mean_r2": 0.8203744868648168,
+      "mean_r2_active_dofs": 0.8203744868648168,
+      "n_active_dofs": 18,
+      "n_dofs": 18,
+      "r2_per_dof": [
+        0.7969023867735395,
+        0.7782516721294739,
+        0.8067704404855971,
+        0.8678518038058366,
+        0.8786652785343638,
+        0.8498148668917203,
+        0.874214086156239,
+        0.9027959387470492,
+        0.4836276258462662,
+        0.8730906367303436,
+        0.9148361042281417,
+        0.9006590984408565,
+        0.8186600224337458,
+        0.9394049719853782,
+        0.6170314620477735,
+        0.8318747098356556,
+        0.8481620463342961,
+        0.7841276121604269
+      ],
+      "worst_dof_r2": 0.4836276258462662,
+      "best_dof_r2": 0.9394049719853782,
+      "rmse_mean": 0.42511622862560305,
+      "mae_mean": 0.28020986159613415,
+      "target_variance_per_dof": [
+        1.1053427882624085,
+        1.0501030323515557,
+        1.1405401044665135,
+        1.0524137799766058,
+        1.0433896759443582,
+        1.1067466597291102,
+        0.9919936243941508,
+        1.087326993562859,
+        1.0727335800841513,
+        0.9624662593219486,
+        1.1449839917384987,
+        1.054636776513754,
+        0.931871315512521,
+        1.2177029325697448,
+        1.496312277112029,
+        0.9647274580084793,
+        1.1226854295340682,
+        0.8425407948334689
+      ]
+    }
+  }
+}
