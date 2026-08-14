@@ -13,7 +13,9 @@ scope:
   # PROTOTYPE SCOPE: one subject, end-to-end. Scale by editing this list only.
   subjects: [1]                              # 1..10 able-bodied, 11..12 transradial amputees
   acquisitions: [1, 2, 3]                    # A1,A2 = 10 reps (train/val); A3 = 2 reps (test)
-  test_acquisition: 3                        # DB8's designated held-out acquisition
+  # READ BY src/sie/pipeline.py::resolve_split_protocol. DB8's designated
+  # held-out acquisition; every window from it is test, and none is trained on.
+  test_acquisition: 3
 
 download:
   dest: "data/raw"
@@ -76,11 +78,21 @@ windows:
   drop_incomplete: true
 
 normalisation:
-  # Fit on training acquisitions only; applied to val/test. Per channel.
+  # Per channel, fitted on the TRAINING split only and applied to val/test.
+  # There is no `fit_on` key: which acquisitions that means is decided by
+  # `splits` below, and a second place to say it is a second place to drift.
   method: "zscore"                           # emg often better with "robust"
-  fit_on: acquisitions_1_2
 
 splits:
-  # DB8 defines the split by acquisition. Repetition-wise split inside A1/A2 for val.
+  # READ BY src/sie/pipeline.py::resolve_split_protocol. Both keys are required;
+  # there are no code-side defaults, deliberately.
+  #
+  # test = the whole of `scope.test_acquisition` (A3). Held out by SESSION, not by
+  # repetition: between acquisitions the armband is removed and re-donned, which
+  # moves acc/mag channel means by up to ~2 training sigma. A repetition-wise
+  # holdout keeps the electrodes where they were and measures something easier.
+  #
+  # val  = these repetitions of the remaining acquisitions (A1, A2).
   val_repetitions: [9, 10]
-  seed: 20260801
+  # No seed: the split is deterministic. Nothing here is drawn at random, and a
+  # seed would imply otherwise. Training seeds live in snn.yaml / --seed.

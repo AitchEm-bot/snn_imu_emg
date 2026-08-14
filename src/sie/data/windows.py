@@ -26,6 +26,7 @@ class MultiRateWindow:
     inputs: dict[str, np.ndarray]   # modality -> [n_samples_m, n_channels_m]
     target: np.ndarray              # [18] glove at right edge
     label: int                      # restimulus, for stratification only
+    acquisition: int                # which recording session this came from
     repetition: int
     t_start_s: float
     t_end_s: float
@@ -127,6 +128,11 @@ def make_windows(
             inputs=inputs,
             target=np.ascontiguousarray(target[target_index], dtype=np.float32),
             label=label,
+            # Carried per window, not inferred later. Acquisition identity was
+            # previously dropped here, which is what let A3 -- the designated
+            # held-out session -- fall silently into the training set: the split
+            # could only see repetition numbers, and A3 has none above 2.
+            acquisition=int(rec.acquisition),
             repetition=repetition,
             t_start_s=float(t_start),
             t_end_s=float(t_end),
@@ -194,7 +200,51 @@ def split_by_repetition(windows: list[MultiRateWindow], test_repetitions: tuple[
     random split puts near-identical examples on both sides and reports memorisation
     as generalisation. Repetition is the natural held-out unit: it is a different
     performance of the same movement, which is what the model has to generalise to.
+
+    Used for the TRAIN/VAL boundary only. It is not sufficient for train/test --
+    see ``split_by_acquisition``. Note that a 200 ms window whose right edge lands
+    in the first held-out repetition still contains samples from the last kept one,
+    so roughly ``length_ms / stride_ms`` windows straddle each boundary. That is
+    tolerable between train and val, which only steers early stopping; it is not
+    tolerable between train and test, which is why test is split by session.
     """
     test = [w for w in windows if w.repetition in test_repetitions]
     train = [w for w in windows if w.repetition not in test_repetitions]
     return train, test
+
+
+def split_by_acquisition(windows: list[MultiRateWindow], test_acquisitions: tuple[int, ...]):
+    """Hold out whole RECORDING SESSIONS. This is the train/test boundary.
+
+    Repetition-wise holdout keeps the electrodes exactly where they were: same
+    placement, same skin contact, same session. Between DB8 acquisitions the
+    armband comes off and goes back on, and the accelerometer and magnetometer
+    channel means shift by up to ~2 training sigma because gravity and the ambient
+    field land on different sensor axes. Generalising across that is the thing a
+    wearable actually has to do, and a within-session score does not measure it.
+
+    Splitting on acquisition also makes train/test window overlap structurally
+    impossible: the two sides come from different files, so no window can share a
+    sample with one on the other side, whatever the stride.
+    """
+    test_acquisitions = tuple(test_acquisitions)
+    test = [w for w in windows if w.acquisition in test_acquisitions]
+    train = [w for w in windows if w.acquisition not in test_acquisitions]
+    return train, test
+
+
+def subsample(windows: list[MultiRateWindow], budget: int | None) -> list[MultiRateWindow]:
+    """Deterministic stride-based subsample to at most ``budget`` windows.
+
+    Applied per split, never to the pooled list before splitting. Subsampling
+    first ties the size of every split to the corpus's internal proportions --
+    holding out a 4-minute session out of 42 minutes then left the test set at
+    ~400 windows regardless of what the budget was meant to buy.
+
+    Strided rather than random so the repetition and session structure survives,
+    and so a rerun with the same budget sees the same windows.
+    """
+    if not budget or len(windows) <= budget:
+        return windows
+    step = len(windows) // budget
+    return windows[::step][:budget]

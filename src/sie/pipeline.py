@@ -17,7 +17,14 @@ from torch.utils.data import DataLoader
 
 from .data import cache
 from .data.dataset import MultiRateDb8Dataset, multirate_collate
-from .data.windows import apply_normaliser, fit_normaliser, make_windows, split_by_repetition
+from .data.windows import (
+    apply_normaliser,
+    fit_normaliser,
+    make_windows,
+    split_by_acquisition,
+    split_by_repetition,
+    subsample,
+)
 from .encoding.clock import MultiRateClock
 from .encoding.delta import DeltaEncoder
 from .encoding.rate import PopulationRateEncoder
@@ -178,27 +185,88 @@ def prepare(data_cfg, encoder_cfg, *, cache_dir, **kwargs):
     return _prepare_from(recordings, data_cfg, encoder_cfg, **kwargs)
 
 
+def resolve_split_protocol(data_cfg) -> dict:
+    """Read the train/val/test protocol out of ``data.yaml``. No defaults.
+
+    This function exists because the split used to be hardcoded here while
+    ``data.yaml`` described a different one, and nothing reconciled them: the
+    config asked for acquisition 3 to be held out, the code held out repetitions
+    9 and 10, and because acquisition 3 contains no repetition above 2, every one
+    of its windows landed in TRAINING. The reported score was a within-session
+    number wearing the label of a cross-session one.
+
+    So there are deliberately no fallbacks below. A missing key raises rather than
+    quietly reinstating some default, because a silent default is exactly how the
+    two descriptions drifted apart in the first place.
+    """
+    scope = data_cfg.get("scope", {})
+    splits_cfg = data_cfg.get("splits", {})
+
+    if "test_acquisition" not in scope:
+        raise KeyError(
+            "configs/data.yaml -> scope.test_acquisition is required: it names the "
+            "acquisition(s) held out as the test set."
+        )
+    if "val_repetitions" not in splits_cfg:
+        raise KeyError(
+            "configs/data.yaml -> splits.val_repetitions is required: it names the "
+            "repetitions held out of training for validation."
+        )
+
+    test_acquisition = scope["test_acquisition"]
+    if isinstance(test_acquisition, (int, np.integer)):
+        test_acquisition = [test_acquisition]
+
+    protocol = {
+        "test_acquisitions": tuple(int(a) for a in test_acquisition),
+        "val_repetitions": tuple(int(r) for r in splits_cfg["val_repetitions"]),
+    }
+
+    available = {int(a) for a in scope.get("acquisitions", [])}
+    missing = set(protocol["test_acquisitions"]) - available if available else set()
+    if missing:
+        raise ValueError(
+            f"scope.test_acquisition names {sorted(missing)}, which scope.acquisitions "
+            f"{sorted(available)} does not load. The test set would be empty."
+        )
+    return protocol
+
+
 def _prepare_from(recordings, data_cfg, encoder_cfg, *, length_ms=200, stride_ms=20,
-                  test_repetitions=(9, 10), val_repetitions=(8,), max_windows=None,
+                  max_windows=None, max_val_windows=None, max_test_windows=None,
                   normalise=True):
     windows, input_modalities, target_key = build_windows(
         recordings, data_cfg, length_ms=length_ms, stride_ms=stride_ms)
 
-    if max_windows and len(windows) > max_windows:
-        # Deterministic stride-based subsample, not a random one: it keeps the
-        # repetition structure intact so the split still means what it says.
-        step = len(windows) // max_windows
-        windows = windows[::step][:max_windows]
-        log.info("subsampled to %d windows for a fast run", len(windows))
+    protocol = resolve_split_protocol(data_cfg)
 
-    train, test = split_by_repetition(windows, tuple(test_repetitions))
-    train, val = split_by_repetition(train, tuple(val_repetitions))
+    # Session first, then repetition. Test comes off by acquisition so that the
+    # train/test boundary is a different recording -- no window can straddle it.
+    # Val is then carved out of the remaining sessions by repetition.
+    train, test = split_by_acquisition(windows, protocol["test_acquisitions"])
+    train, val = split_by_repetition(train, protocol["val_repetitions"])
+
     if not train or not val or not test:
         raise ValueError(
-            f"empty split (train {len(train)}, val {len(val)}, test {len(test)}). "
-            "Check that the recording actually contains those repetition numbers."
+            f"empty split (train {len(train)}, val {len(val)}, test {len(test)}) under "
+            f"test_acquisition={list(protocol['test_acquisitions'])}, "
+            f"val_repetitions={list(protocol['val_repetitions'])}. Check that the "
+            "recordings actually contain those acquisitions and repetition numbers."
         )
-    log.info("split by repetition: train %d, val %d, test %d", len(train), len(val), len(test))
+
+    # Budgets are per split. Applied to the pooled list before splitting -- as it
+    # used to be -- the test set's size is decided by how large the held-out
+    # session happens to be relative to the corpus, not by anything intentional.
+    sizes_full = {k: len(v) for k, v in (("train", train), ("val", val), ("test", test))}
+    train = subsample(train, max_windows)
+    val = subsample(val, max_val_windows)
+    test = subsample(test, max_test_windows)
+
+    log.info("split: test = acquisition(s) %s, val = repetition(s) %s of the rest",
+             list(protocol["test_acquisitions"]), list(protocol["val_repetitions"]))
+    log.info("       train %d/%d, val %d/%d, test %d/%d (kept/available)",
+             len(train), sizes_full["train"], len(val), sizes_full["val"],
+             len(test), sizes_full["test"])
 
     stats = None
     if normalise:
@@ -218,6 +286,19 @@ def _prepare_from(recordings, data_cfg, encoder_cfg, *, length_ms=200, stride_ms
         "input_modalities": input_modalities,
         "target_key": target_key,
         "normaliser": stats,
+        # Travels with the data so every results file can record which protocol
+        # produced it. Numbers from different protocols are not comparable and
+        # must never be silently tabulated together.
+        "split_protocol": {
+            "kind": "held-out acquisition (cross-session)",
+            "test_acquisitions": list(protocol["test_acquisitions"]),
+            "val_repetitions": list(protocol["val_repetitions"]),
+            "n_windows_available": sizes_full,
+            "n_windows_used": {k: len(v) for k, v in
+                               (("train", train), ("val", val), ("test", test))},
+            "budgets": {"train": max_windows, "val": max_val_windows,
+                        "test": max_test_windows},
+        },
     }
 
 
