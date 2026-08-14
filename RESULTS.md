@@ -1,5 +1,29 @@
 # Results — Multi-Rate SNN on NinaPro DB8
 
+> ## ⚠ EVERY NUMBER BELOW IS STALE
+>
+> They were produced under a **train/test split that has since been removed as a
+> bug** (see §1.1). That split held out repetitions 9–10 pooled across all three
+> acquisitions, which meant acquisition 3 — DB8's designated held-out session —
+> was **trained on**, and the reported accuracy was a *within-session* score.
+>
+> The code now holds out acquisition 3 as whole-session test, per
+> `configs/data.yaml`. **The old protocol is gone and these numbers are no longer
+> reproducible by any code path in this repository.** They are retained only as a
+> record of what was measured, and will be overwritten when the pipeline is
+> re-run.
+>
+> **What to expect on re-run.** Accuracy will fall, by an unknown amount: A3
+> carries a sensor-placement shift that the old test set did not (acc and mag
+> channel means move by up to ~2 training σ, §1.1). Energy should be roughly
+> stable — the EMG delta threshold that sets the spike rate differs by only 4.1%
+> between A1+A2 and A3. But the fairness gate is an *accuracy* gate, so which CNN
+> width counts as accuracy-matched may change, and with it the 4.4×–5.7× bracket.
+>
+> Do not quote anything from this file without that caveat attached.
+
+---
+
 **Scope: subject 1, acquisitions 1–3.** DB8 has 12 subjects; this is one.
 
 Every number is traceable to a file in `results/`. **Every energy figure is an
@@ -21,7 +45,8 @@ because the ablation was built to be capable of producing it.
 | raw download | 2.25 GB (3 files), ~7 min, resumable |
 | decimated cache | **345 MB (6.5× smaller)** |
 | windows produced | 128,349 at 200 ms / 20 ms stride |
-| **windows used in every reported run** | **4,000** (train 2,960 / val 353 / test 687) |
+| **windows used in every reported run** | **4,000** (train 2,960 / val 353 / test 687) — *under the removed split, §1.1* |
+| windows under the current split | train 93,180 / val 21,951 / test 13,218 available, budgeted per split |
 
 NinaPro ships DB8 **upsampled to 2 kHz and synchronised**, erasing the rate
 mismatch the research question is about. Step one decimates back to native rates.
@@ -43,28 +68,93 @@ an earlier claim of 20×; per file it is 1.00 GB → 154 MB.
 
 An exact LCM grid would need **164,428 Hz**, 148× the fastest sensor.
 
-### 1.1 The split — what it actually is
+### 1.1 The split — the defect, and the fix
 
-**Held out by repetition (9, 10) within acquisitions 1–3, with repetition 8 as
-validation.** This is hardcoded at `src/sie/pipeline.py:182`.
+#### What produced the numbers in this file (removed)
 
-`configs/data.yaml` describes a *different* protocol — `test_acquisition: 3`
-(DB8's designated held-out session) with `val_repetitions: [9,10]` — and **none
-of those keys is read by any code path.** Two consequences a reader must know:
+Test was held out **by repetition (9, 10), pooled across all three
+acquisitions**, with repetition 8 as validation — hardcoded in
+`_prepare_from`, and overridden by no caller.
 
-1. The repetitions the config labels *validation* are what produce the reported
-   test score.
-2. Acquisition 3, DB8's intended cross-session holdout, is **trained on**.
+`configs/data.yaml` described a *different* protocol — `test_acquisition: 3`
+with `val_repetitions: [9,10]` — and **none of `test_acquisition`,
+`val_repetitions` or `fit_on` was read by any code path.** The two descriptions
+sat in different files and disagreed for the life of the project.
 
-So every accuracy number here is a **within-corpus held-out-repetition** score.
-It carries no electrode doff/don shift and is **optimistic relative to the
-cross-session generalisation the config describes**. It is not reproducible from
-the config alone. This is disclosed rather than fixed; fixing it means re-running
-every result under the A3 protocol.
+The mechanism is worth stating precisely, because nothing about it looked wrong.
+A1 and A2 contain repetitions 1–10; **A3 contains only repetitions 1 and 2.** A
+filter selecting repetitions 9 and 10 therefore cannot match a single A3 window.
+A3 matched neither the test filter nor the val filter, so it fell through into
+training:
 
-No leakage within the stated split: the subsample retains windows 640 ms apart,
-so 0 of the 687 test windows shares a sample with train. The normaliser and both
-spike encoders are fitted on **training windows only**.
+| split | n | A1 | A2 | A3 |
+|---|---|---|---|---|
+| train | 95,084 | 40,711 | 41,155 | **13,218 — all of it** |
+| val | 11,314 | 5,631 | 5,683 | 0 |
+| test | 21,951 | 10,962 | 10,989 | **0** |
+
+So the held-out session was trained on, the repetitions the config labelled
+*validation* produced the reported test score, and every accuracy figure in this
+file is a **within-session** number.
+
+#### Why that matters — measured, not assumed
+
+Between DB8 acquisitions the armband comes off and goes back on. That is visible
+in the data. A static accelerometer mean is gravity projected onto the sensor
+axes and a static magnetometer mean is the ambient field in the sensor frame, so
+both move if the band is repositioned — and both did, while EMG (zero-mean by
+construction) did not:
+
+| modality | mean shift, train σ (median / max) | std ratio A3 : A1+A2 |
+|---|---|---|
+| acc | **0.571 / 2.282** | 1.063 |
+| mag | **0.750 / 2.146** | 1.033 |
+| gyro | 0.014 / 0.056 | **1.601** |
+| emg | 0.000 / 0.007 | 1.124 |
+| glove | 0.125 / 1.088 | 0.903 |
+
+A repetition-wise holdout keeps the electrodes exactly where they were. It
+measures a strictly easier problem than the one a wearable device faces, and it
+is not the problem `configs/data.yaml` claimed to be measuring.
+
+#### What the code does now
+
+```
+test  = the whole of scope.test_acquisition (A3), 13,218 windows
+train = A1 + A2, repetitions 0–8
+val   = A1 + A2, repetitions 9 and 10
+```
+
+Both keys are read by `pipeline.resolve_split_protocol`, which has **no
+defaults** — a missing key raises, because a silent default is how the config and
+the code drifted apart in the first place. `MultiRateWindow` now carries its
+`acquisition`, so the split can see session identity at all. The old
+repetition-pooled path was deleted rather than kept behind a flag.
+
+Consequences of the new protocol:
+
+- Train/test overlap is now **structurally impossible**, not merely improbable:
+  the two sides come from different files, so no window can share a sample with
+  one on the other side at any stride. (The old file relied on the subsample
+  spacing windows 640 ms apart.)
+- Window budgets are now **per split**. Applied to the pooled list before
+  splitting — as they were — a budget of 4,000 left the test set at ~400 windows,
+  because its size was set by how large A3 happens to be relative to the corpus
+  rather than by anything intentional. Training cost and evaluation size are now
+  independent knobs.
+- Every results JSON records a `split_protocol` block, and
+  `06_energy_latency_report.py` refuses to call accuracies comparable when the
+  SNN and CNN files disagree on it.
+- ~10 windows per repetition-8→9 boundary straddle the train/val line (a 200 ms
+  window at 20 ms stride). That is left in place rather than trimmed: it steers
+  early stopping only, and removing it would be an experiment-logic change.
+
+The normaliser and both spike encoders are fitted on **training windows only**,
+unchanged.
+
+Guarded by `tests/test_split_protocol.py` (12 tests), which reproduces the
+original failure mode deliberately so the reason for acquisition-aware splitting
+stays legible.
 
 ---
 
@@ -354,6 +444,14 @@ accumulate-vs-MAC arithmetic rather than by gating.
 
 ## 7. Claim status
 
+**All three verdicts are provisional on the removed split (§1.1) and must be
+re-established under the held-out-acquisition protocol.** C1 and C3 rest on
+comparisons *within* one protocol — multi-rate against its controls, SNN latency
+against CNN latency — so a split change moves both sides together and they are
+unlikely to flip. C2 is the exposed one: it depends on the accuracy-matching
+gate, and the matched CNN width may differ once accuracy is remeasured
+cross-session.
+
 | claim | status |
 |---|---|
 | **C1** rate reconciliation | **NOT SUPPORTED.** Mechanism verified (gating is real, and exact in the reported counts), but on the accuracy-per-joule plane 74 Hz decimation matches multi-rate clocking at 2.51× less energy, and multi-rate sits on the controls' accuracy–energy line to within 0.08 seed SD. It does beat upsampling-to-1111 Hz. |
@@ -364,7 +462,9 @@ accumulate-vs-MAC arithmetic rather than by gating.
 
 ## 8. Verification
 
-**20 tests passing.** Independently verified this round: SynOps layer pairing;
+**32 tests passing** (20 + 12 new in `tests/test_split_protocol.py`, which guard
+the split protocol and reproduce the §1.1 defect deliberately). Independently
+verified this round: SynOps layer pairing;
 CUBA-LIF matches Loihi semantics; state reset between batches; normaliser and
 encoders fitted on training windows only; the 128,349 window count; and — across
 two independently written scripts — the encoder SynOps (1,121,016.3) and neuron
@@ -391,13 +491,17 @@ updates (126,144) agree **to the digit**, as deterministic terms should.
 | 13 | **weight init unseeded** — `fit()` seeded after model construction | "seeds" varied initialisation uncontrolled |
 | 14 | **`build_lava_network` passed float decays to a fixed-point model** | `du = dv = 0`; no membrane leak in the Lava graph |
 | 15 | decimation reported as 20×; encoder/hidden as 2.24×; RMSE as degrees | actually 6.5×, 2.74×, standardized units |
+| 16 | **`data.yaml`'s split protocol read by nothing; A3 trained on** | reported R² was a within-session score (§1.1) |
+
+Defect 16 is fixed in code but **not yet in the numbers** — every figure in this
+file predates the fix and is stale until the pipeline is re-run. See the banner
+at the top.
 
 **Still outstanding:** `spike_rate_penalty` (`train/loops.py:38-54`) builds a tensor
 from Python floats and carries **no gradient**, so the accuracy–energy frontier
-knob is dead code and the reported sparsity is natural, untuned. `data.yaml`'s
-split protocol is still not read (§1.1). The last acc/gyro/mag sample of each
-window is dropped by a floor/round mismatch. Encoder spike *generation* is
-uncounted for both models (§3).
+knob is dead code and the reported sparsity is natural, untuned. The last
+acc/gyro/mag sample of each window is dropped by a floor/round mismatch. Encoder
+spike *generation* is uncounted for both models (§3).
 
 ---
 

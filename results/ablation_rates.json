@@ -2,7 +2,7 @@
   "_what": "Aggregate of the multi-seed C1 rate ablation (results/ablation/<arm>_seed<seed>.json), produced by scripts/08_aggregate_ablation.py.",
   "_energy_disclaimer": "ALL ENERGY FIGURES ARE ESTIMATED, NOT HARDWARE-MEASURED. Energy figures are model-based estimates derived from operation counts and published per-operation energies. No Intel Loihi silicon was used. They are not measurements.",
   "_statistics": "mean +/- sample standard deviation (ddof=1) across seeds. std is null when n < 2.",
-  "generated_utc": "2026-08-08T21:39:13+00:00",
+  "generated_utc": "2026-08-14T14:35:54+00:00",
   "source_dir": "C:\\Users\\MIS\\Desktop\\Coding\\Research_Projects\\snn_imu_emg\\results\\ablation",
   "completeness": {
     "expected_arms": [
@@ -189,6 +189,9 @@
       ],
       "max_windows": [
         4000
+      ],
+      "split_protocols": [
+        "\"UNRECORDED\""
       ]
     },
     "phase_accumulator": {
@@ -332,6 +335,9 @@
       ],
       "max_windows": [
         4000
+      ],
+      "split_protocols": [
+        "\"UNRECORDED\""
       ]
     },
     "resample_common": {
@@ -476,6 +482,9 @@
       ],
       "max_windows": [
         4000
+      ],
+      "split_protocols": [
+        "\"UNRECORDED\""
       ]
     }
   },

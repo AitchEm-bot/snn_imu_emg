@@ -8,6 +8,13 @@ latency against a conventional CNN under Lava neuromorphic simulation.
 three separable claims, and the full explanation of SynOps-based energy
 estimation.
 
+> **⚠ The reported numbers are stale.** They were measured under a train/test
+> split that has since been removed as a bug: it held out repetitions rather than
+> sessions, so acquisition 3 — DB8's designated holdout — was trained on, and the
+> reported accuracy is a *within-session* score. The code now holds out A3 as
+> whole-session test, per `configs/data.yaml`. Nothing in `RESULTS.md` has been
+> re-measured yet. See `RESULTS.md §1.1`.
+
 ---
 
 ## Setup
@@ -182,7 +189,13 @@ raw → 345 MB decimated cache).
 | `06_energy_latency_report.py` | works — **4.4x–5.7x** at matched accuracy, n=687 |
 | `07_ablation_rates.py` | **run to completion**, 3 arms x 3 seeds — **C1 not supported** |
 | `08_aggregate_ablation.py` | works — per-arm mean±std, verdict, figure |
-| `tests/` | 20 passing |
+| `tests/` | 32 passing |
+
+**All rows above pre-date the split fix** and are pending re-run under the
+held-out-acquisition protocol. Under the current split the budgets are per-split
+(`--max-windows` is the *training* budget; `--max-val-windows`,
+`--max-test-windows` cap the others), and test is the whole of A3 — 13,218
+windows — unless capped.
 
 The SNN converged at 45 epochs (val R² ~0.851, test 0.822). **Three** CNN widths
 land inside the 0.02 fairness limit, and the SNN sits *between* two of them —

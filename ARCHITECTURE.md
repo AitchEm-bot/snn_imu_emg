@@ -46,6 +46,15 @@ Files live at `https://ninapro.hevs.ch/files/DB8/S{n}_E1_A{k}.mat` for
 per subject (A1, A2 = 10 repetitions each; A3 = 2 repetitions, designated test set).
 9 movements + rest, recorded bilaterally-mirrored.
 
+**A3 is held out whole, and the repetition numbering is why that has to be
+explicit.** A3 numbers its two repetitions 1 and 2, so any split expressed as
+"hold out repetitions 9–10" silently sweeps every A3 window into *training* — it
+matches neither the test nor the validation filter. The project shipped that bug;
+`RESULTS.md §1.1` documents it and the measured sensor-placement shift between
+A1/A2 and A3 that makes the distinction matter. Splits are now expressed on
+acquisition (`pipeline.resolve_split_protocol`, read from
+`configs/data.yaml → scope.test_acquisition`).
+
 | Variable | Columns | **Native rate** | Sensor |
 |----------|---------|-----------------|--------|
 | `emg` | 16 | **1111 Hz** | Delsys Trigno IM, double-differential |
