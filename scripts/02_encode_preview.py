@@ -33,7 +33,13 @@ def main() -> int:
     ap.add_argument("--data-config", type=Path, default=ROOT / "configs" / "data.yaml")
     ap.add_argument("--encoder-config", type=Path, default=ROOT / "configs" / "encoders.yaml")
     ap.add_argument("--cache-dir", type=Path, default=ROOT / "data" / "interim")
-    ap.add_argument("--max-windows", type=int, default=2000)
+    ap.add_argument("--max-windows", type=int, default=2000,
+                    help="training window budget (default 2000)")
+    # A preview only reads the train loader, but prepare() materialises every
+    # split, so cap them here rather than window the whole held-out acquisition
+    # to look at spike rasters.
+    ap.add_argument("--max-val-windows", type=int, default=500)
+    ap.add_argument("--max-test-windows", type=int, default=500)
     ap.add_argument("--theta-sweep", action="store_true")
     ap.add_argument("--out", type=Path, default=ROOT / "results" / "encoding_preview.json")
     args = ap.parse_args()
@@ -50,7 +56,9 @@ def main() -> int:
     print()
 
     prepared = pipeline.prepare(data_cfg, encoder_cfg, cache_dir=args.cache_dir,
-                                max_windows=args.max_windows)
+                                max_windows=args.max_windows,
+                                max_val_windows=args.max_val_windows,
+                                max_test_windows=args.max_test_windows)
     grid = prepared["grid"]
     print(grid.summary())
 
@@ -98,7 +106,9 @@ def main() -> int:
             cfg = json.loads(json.dumps(encoder_cfg))
             cfg.setdefault("delta", {})["theta_percentile"] = percentile
             local = pipeline.prepare(data_cfg, cfg, cache_dir=args.cache_dir,
-                                     max_windows=args.max_windows)
+                                     max_windows=args.max_windows,
+                                     max_val_windows=args.max_val_windows,
+                                     max_test_windows=args.max_test_windows)
             local_loader = pipeline.make_loaders(local, batch_size=16, mode="snn")
             batch, _, _ = next(iter(local_loader["train"]))
             emg = batch["emg"]

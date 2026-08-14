@@ -38,7 +38,14 @@ def main() -> int:
     ap.add_argument("--encoder-config", type=Path, default=ROOT / "configs" / "encoders.yaml")
     ap.add_argument("--cnn-config", type=Path, default=ROOT / "configs" / "cnn_baseline.yaml")
     ap.add_argument("--cache-dir", type=Path, default=ROOT / "data" / "interim")
-    ap.add_argument("--max-windows", type=int, default=6000)
+    # Per-split budgets. Must match scripts/03 for the SNN-vs-CNN comparison to
+    # be on the same windows -- the fairness gate compares their test R^2.
+    ap.add_argument("--max-windows", type=int, default=6000,
+                    help="training window budget (default 6000)")
+    ap.add_argument("--max-val-windows", type=int, default=500,
+                    help="validation window budget; runs every epoch (default 500)")
+    ap.add_argument("--max-test-windows", type=int, default=None,
+                    help="test window budget; default is all of the held-out acquisition")
     ap.add_argument("--epochs", type=int, default=None)
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--width-sweep", nargs="+", type=float, default=None)
@@ -57,7 +64,9 @@ def main() -> int:
     train_cfg.setdefault("epochs", 30)
 
     prepared = pipeline.prepare(data_cfg, encoder_cfg, cache_dir=args.cache_dir,
-                                max_windows=args.max_windows)
+                                max_windows=args.max_windows,
+                                max_val_windows=args.max_val_windows,
+                                max_test_windows=args.max_test_windows)
     base_rate = int(encoder_cfg.get("clock", {}).get("base_rate_hz", 1111))
     loaders = pipeline.make_loaders(prepared, mode="cnn", target_rate_hz=base_rate,
                                     batch_size=int(train_cfg.get("batch_size", 32)))
@@ -104,9 +113,14 @@ def main() -> int:
     if out_path.exists():
         merged = json.loads(out_path.read_text(encoding="utf-8"))
     merged.update(results)
+    # Widths accumulate across incremental runs, so the protocol is recorded once
+    # at the top rather than per width. A merge that mixes protocols is a bug --
+    # the fairness gate would then match the SNN against a CNN measured on a
+    # different test set.
+    merged["__split_protocol__"] = prepared["split_protocol"]
     out_path.write_text(json.dumps(merged, indent=2), encoding="utf-8")
     log.info("cnn_training.json now holds widths: %s",
-             ", ".join(sorted(merged, key=float)))
+             ", ".join(sorted((k for k in merged if not k.startswith("__")), key=float)))
     log.info("next: python scripts/06_energy_latency_report.py")
     return 0
 

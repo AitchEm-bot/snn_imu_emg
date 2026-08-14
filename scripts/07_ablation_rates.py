@@ -41,7 +41,11 @@ def main() -> int:
     ap.add_argument("--encoder-config", type=Path, default=ROOT / "configs" / "encoders.yaml")
     ap.add_argument("--snn-config", type=Path, default=ROOT / "configs" / "snn.yaml")
     ap.add_argument("--cache-dir", type=Path, default=ROOT / "data" / "interim")
-    ap.add_argument("--max-windows", type=int, default=3000)
+    ap.add_argument("--max-windows", type=int, default=3000,
+                    help="training window budget per arm (default 3000)")
+    ap.add_argument("--max-val-windows", type=int, default=500)
+    ap.add_argument("--max-test-windows", type=int, default=None,
+                    help="test window budget; default is all of the held-out acquisition")
     ap.add_argument("--epochs", type=int, default=8)
     ap.add_argument("--arms", nargs="+",
                     default=["phase_accumulator", "resample_common", "downsample_common"])
@@ -81,11 +85,16 @@ def main() -> int:
         log.info("ARM: %s", arm)
         local_encoder = json.loads(json.dumps(encoder_cfg))
 
+        # Identical budgets across arms, or the arms differ by how much data they
+        # saw as well as by how they clock it, and the comparison means nothing.
+        budgets = dict(max_windows=args.max_windows,
+                       max_val_windows=args.max_val_windows,
+                       max_test_windows=args.max_test_windows)
+
         try:
             if arm == "phase_accumulator":
                 prepared = pipeline.prepare(
-                    data_cfg, local_encoder, cache_dir=args.cache_dir,
-                    max_windows=args.max_windows)
+                    data_cfg, local_encoder, cache_dir=args.cache_dir, **budgets)
             elif arm == "resample_common":
                 # Everything UP to the fastest rate. The slow streams now arrive on
                 # every tick and the network pays for every one -- that is the cost
@@ -95,7 +104,7 @@ def main() -> int:
                 local_encoder["clock"]["base_rate_hz"] = 1111
                 prepared = pipeline.prepare_retimed(
                     data_cfg, local_encoder, cache_dir=args.cache_dir,
-                    target_rate_hz=1111, max_windows=args.max_windows)
+                    target_rate_hz=1111, **budgets)
             elif arm == "downsample_common":
                 # Everything DOWN to the slowest rate. Cheap, but EMG bandwidth is
                 # gone -- and EMG is where the finger-movement information lives.
@@ -103,7 +112,7 @@ def main() -> int:
                 local_encoder["clock"]["base_rate_hz"] = 74
                 prepared = pipeline.prepare_retimed(
                     data_cfg, local_encoder, cache_dir=args.cache_dir,
-                    target_rate_hz=74, max_windows=args.max_windows)
+                    target_rate_hz=74, **budgets)
             else:
                 raise ValueError(f"unknown arm {arm!r}")
         except Exception as exc:
@@ -180,6 +189,7 @@ def main() -> int:
             "seed": seed,
             "device": device,
             "max_windows": args.max_windows,
+            "split_protocol": prepared["split_protocol"],
             "epochs_requested": args.epochs,
             "epochs_run": len(history["history"]),
             "best_val_r2": history["best_val_r2"],

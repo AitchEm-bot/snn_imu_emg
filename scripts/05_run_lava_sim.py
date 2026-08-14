@@ -95,6 +95,14 @@ def main() -> int:
     # which sets the train split, which sets the encoder calibration the SynOps
     # are counted from.
     ap.add_argument("--max-windows", type=int, default=4000)
+    ap.add_argument("--max-val-windows", type=int, default=500)
+    # The one place a full held-out acquisition is genuinely too expensive: the
+    # fixed-point sim steps every window through 222 ticks in Python, so all
+    # 13,218 A3 windows would be ~19x the work of the old 687-window test split
+    # for a fidelity check that does not move any headline number. Strided, so
+    # this is a uniform sample of A3 rather than a prefix of it.
+    ap.add_argument("--max-test-windows", type=int, default=1000,
+                    help="test windows for the equivalence check (default 1000)")
     ap.add_argument("--n-ticks", type=int, default=DEFAULT_N_TICKS)
     # 0 = the whole test split. Mean R^2 over a short prefix of it is not the
     # published accuracy and must not be presented as it: the first 96 windows
@@ -149,7 +157,9 @@ def main() -> int:
     energy_cfg = yaml.safe_load(args.energy_config.read_text(encoding="utf-8"))
 
     prepared = pipeline.prepare(data_cfg, encoder_cfg, cache_dir=args.cache_dir,
-                                max_windows=args.max_windows)
+                                max_windows=args.max_windows,
+                                max_val_windows=args.max_val_windows,
+                                max_test_windows=args.max_test_windows)
     grid = prepared["grid"]
     if grid.n_ticks != args.n_ticks:
         log.warning("clock grid has %d ticks, --n-ticks says %d; using the GRID, "
@@ -253,6 +263,7 @@ def main() -> int:
         "n_ticks_per_window": n_ticks,
         "n_test_windows_available": len(prepared["splits"]["test"]),
         "max_windows": int(args.max_windows),
+        "split_protocol": prepared["split_protocol"],
         "equivalence": check,
         "spike_counts_fixed_point": check["simulation"]["spike_counts"],
         "spike_counts_float32": torch_counts,

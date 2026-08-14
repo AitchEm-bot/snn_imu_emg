@@ -9,8 +9,15 @@
 # count and linear in process count, which is why nine seeds cost the same wall
 # clock as three.
 #
-# Budget matches the headline runs (--max-windows 4000) so the ablation is
-# comparable to the SNN in RESULTS.md and shares its encoder calibration.
+# BUDGETS ARE PER SPLIT. --max-windows is the TRAINING budget; test defaults to
+# the whole held-out acquisition (13,218 windows) and val is capped because it is
+# re-evaluated every epoch. These must match scripts/03 for the ablation to share
+# the SNN's encoder calibration.
+#
+# Test is left uncapped deliberately. It costs one extra forward pass per run over
+# ~13k windows, and at ~28 KiB/window nine parallel processes hold ~3.4 GB of test
+# windows -- comfortable on this machine's 64 GB. Cap it with --max-test-windows
+# on a smaller box; the subsample is strided, so it stays a uniform sample of A3.
 set -u
 
 ROOT="C:/Users/MIS/Desktop/Coding/Research_Projects/snn_imu_emg"
@@ -33,7 +40,8 @@ for arm in $ARMS; do
     (
       sleep "$delay"
       "$PY" "$ROOT/scripts/07_ablation_rates.py" \
-        --arms "$arm" --max-windows 4000 --epochs 60 --seed "$seed" --device cpu \
+        --arms "$arm" --max-windows 4000 --max-val-windows 500 \
+        --epochs 60 --seed "$seed" --device cpu \
         --out "$OUT/${arm}_seed${seed}.json" \
         > "$LOGS/${arm}_seed${seed}.log" 2>&1
       echo "done ${arm} seed ${seed} rc=$?"

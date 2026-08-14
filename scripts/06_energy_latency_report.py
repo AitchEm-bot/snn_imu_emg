@@ -45,7 +45,11 @@ def main() -> int:
     ap.add_argument("--energy-config", type=Path, default=ROOT / "configs" / "energy.yaml")
     ap.add_argument("--results", type=Path, default=ROOT / "results")
     ap.add_argument("--cache-dir", type=Path, default=ROOT / "data" / "interim")
-    ap.add_argument("--max-windows", type=int, default=1000)
+    ap.add_argument("--max-windows", type=int, default=1000,
+                    help="training window budget; sets the encoder calibration (default 1000)")
+    ap.add_argument("--max-val-windows", type=int, default=500)
+    ap.add_argument("--max-test-windows", type=int, default=None,
+                    help="test window budget; default is all of the held-out acquisition")
     # DEFAULT IS THE WHOLE TEST SET. 73% of the SNN's energy is the encoder term,
     # which is DATA-DEPENDENT: it is a spike count, so a small unshuffled sample
     # measures whatever those few windows happened to contain. The old default of
@@ -69,6 +73,16 @@ def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)-7s %(message)s")
     log = logging.getLogger("energy")
 
+    # Validate before the expensive work, not after. Counting SynOps over the whole
+    # held-out acquisition takes minutes; discovering then that the timing flags
+    # were unusable wastes all of it. measure_wall_clock discards the warm-up
+    # batches and returns a stub dict with no percentile keys if none survive.
+    if int(args.timing_batches) <= int(args.timing_warmup):
+        log.error("--timing-batches (%d) must exceed --timing-warmup (%d), or every "
+                  "batch is discarded as warm-up and nothing is timed.",
+                  args.timing_batches, args.timing_warmup)
+        return 1
+
     energy_cfg = yaml.safe_load(args.energy_config.read_text(encoding="utf-8"))
     data_cfg = yaml.safe_load(args.data_config.read_text(encoding="utf-8"))
     encoder_cfg = yaml.safe_load(args.encoder_config.read_text(encoding="utf-8"))
@@ -81,7 +95,9 @@ def main() -> int:
     snn_state = torch.load(snn_ckpt, map_location="cpu", weights_only=False)
 
     prepared = pipeline.prepare(data_cfg, encoder_cfg, cache_dir=args.cache_dir,
-                                max_windows=args.max_windows)
+                                max_windows=args.max_windows,
+                                max_val_windows=args.max_val_windows,
+                                max_test_windows=args.max_test_windows)
     masks = pipeline.arrival_masks(prepared["grid"])
     base_rate = int(encoder_cfg.get("clock", {}).get("base_rate_hz", 1111))
     batch_size = int(args.batch_size)
@@ -164,6 +180,9 @@ def main() -> int:
     cnn_models = {}
     cnn_json = results_dir / "cnn_training.json"
     cnn_trained = json.loads(cnn_json.read_text(encoding="utf-8")) if cnn_json.exists() else {}
+    # Dunder keys are file-level metadata (e.g. __split_protocol__), not widths.
+    cnn_meta = {k: v for k, v in cnn_trained.items() if k.startswith("__")}
+    cnn_trained = {k: v for k, v in cnn_trained.items() if not k.startswith("__")}
     for width_key, payload in cnn_trained.items():
         ckpt = torch.load(results_dir / "models" / f"cnn_x{width_key}.pt",
                           map_location="cpu", weights_only=False)
@@ -190,9 +209,37 @@ def main() -> int:
     loihi = energy_mod.EnergyConstants.loihi1()
 
     snn_r2 = snn_state.get("test_r2")
+    snn_training = {}
+    if (results_dir / "snn_training.json").exists():
+        snn_training = json.loads((results_dir / "snn_training.json").read_text(encoding="utf-8"))
     if snn_r2 is None:
-        training = json.loads((results_dir / "snn_training.json").read_text(encoding="utf-8"))
-        snn_r2 = training["test"]["mean_r2_active_dofs"]
+        snn_r2 = snn_training["test"]["mean_r2_active_dofs"]
+
+    # The fairness gate divides two accuracies that were measured elsewhere, at
+    # training time. If those runs used a different split than this one, the gate
+    # compares two different experiments and every ratio below is meaningless --
+    # so say so loudly rather than emitting a number that looks fine.
+    this_protocol = prepared["split_protocol"]
+    protocol_mismatches = []
+    for source, recorded in (("snn_training.json", snn_training.get("split_protocol")),
+                             ("cnn_training.json", cnn_meta.get("__split_protocol__"))):
+        if recorded is None:
+            protocol_mismatches.append(
+                f"{source} records no split protocol -- it predates the "
+                f"held-out-acquisition fix and its R2 is NOT comparable")
+        elif (recorded.get("test_acquisitions") != this_protocol["test_acquisitions"]
+              or recorded.get("val_repetitions") != this_protocol["val_repetitions"]):
+            protocol_mismatches.append(
+                f"{source} used test_acquisitions="
+                f"{recorded.get('test_acquisitions')}, val_repetitions="
+                f"{recorded.get('val_repetitions')}; this run uses "
+                f"{this_protocol['test_acquisitions']} / "
+                f"{this_protocol['val_repetitions']}")
+    for problem in protocol_mismatches:
+        log.error("SPLIT PROTOCOL MISMATCH: %s", problem)
+    if protocol_mismatches:
+        log.error("Accuracy numbers from different splits are not comparable. "
+                  "Re-run scripts/03 and scripts/04 before trusting the ratio.")
 
     snn_cmos = energy_mod.snn_energy(
         synops_report, constants=cmos,
@@ -386,6 +433,12 @@ def main() -> int:
     # the ENERGY number and therefore the ratio, and changes nothing about the
     # accuracy matching. Anyone re-running with a bigger --batches and reporting a
     # new ratio must not imply the accuracy match was re-measured.
+    # Which protocol produced these numbers. The gate reads R^2 out of two other
+    # JSON files; if those were written under a different split than this run, the
+    # comparison is between two different experiments and the ratio is meaningless.
+    payload["split_protocol"] = prepared["split_protocol"]
+    payload["split_protocol_mismatches"] = protocol_mismatches
+    payload["accuracies_comparable"] = not protocol_mismatches
     payload["fairness_gate"] = {
         "max_r2_gap": max_gap,
         "match_on": (energy_cfg.get("fairness") or {}).get("match_on", "mean_r2"),

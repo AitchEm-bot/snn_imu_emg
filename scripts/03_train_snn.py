@@ -36,7 +36,15 @@ def main() -> int:
     ap.add_argument("--encoder-config", type=Path, default=ROOT / "configs" / "encoders.yaml")
     ap.add_argument("--snn-config", type=Path, default=ROOT / "configs" / "snn.yaml")
     ap.add_argument("--cache-dir", type=Path, default=ROOT / "data" / "interim")
-    ap.add_argument("--max-windows", type=int, default=6000)
+    # Budgets are per split. --max-windows caps TRAINING only; test defaults to the
+    # whole held-out acquisition because that is the reported number, and val is
+    # capped because it is re-evaluated every epoch.
+    ap.add_argument("--max-windows", type=int, default=6000,
+                    help="training window budget (default 6000)")
+    ap.add_argument("--max-val-windows", type=int, default=500,
+                    help="validation window budget; runs every epoch (default 500)")
+    ap.add_argument("--max-test-windows", type=int, default=None,
+                    help="test window budget; default is all of the held-out acquisition")
     ap.add_argument("--epochs", type=int, default=None)
     ap.add_argument("--batch-size", type=int, default=None)
     ap.add_argument("--device", default=None)
@@ -57,7 +65,9 @@ def main() -> int:
     device = args.device or snn_cfg["train"].get("device", "cpu")
 
     prepared = pipeline.prepare(data_cfg, encoder_cfg, cache_dir=args.cache_dir,
-                                max_windows=args.max_windows)
+                                max_windows=args.max_windows,
+                                max_val_windows=args.max_val_windows,
+                                max_test_windows=args.max_test_windows)
     loaders = pipeline.make_loaders(prepared, mode="snn",
                                     batch_size=int(snn_cfg["train"]["batch_size"]))
     masks = pipeline.arrival_masks(prepared["grid"])
@@ -104,6 +114,7 @@ def main() -> int:
         "best_val_r2": history["best_val_r2"],
         "test": test_report,
         "spike_report": model.spike_report(),
+        "split_protocol": prepared["split_protocol"],
         "n_windows": {k: len(v) for k, v in prepared["splits"].items()},
         "duty_cycle": {m: prepared["grid"].duty_cycle(m) for m in prepared["grid"].arrivals},
     }, indent=2), encoding="utf-8")

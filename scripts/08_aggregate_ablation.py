@@ -289,6 +289,14 @@ def summarise_arm(arm: str, seed_runs: dict[int, dict],
         "n_predictions": sorted({int(r["n_predictions"]) for r in runs if "n_predictions" in r}),
         "n_parameters": sorted({int(r["n_parameters"]) for r in runs if "n_parameters" in r}),
         "max_windows": sorted({int(r["max_windows"]) for r in runs if "max_windows" in r}),
+        # Runs are globbed off disk and accumulate across sessions, so a stale
+        # file from before the held-out-acquisition fix would otherwise be
+        # averaged in beside a current one. Distinct entries here mean the arm's
+        # mean is taken over runs that did not share a test set.
+        "split_protocols": sorted({
+            json.dumps(r.get("split_protocol", {}).get("test_acquisitions", "UNRECORDED"),
+                       sort_keys=True)
+            for r in runs}),
     }
 
 
@@ -448,6 +456,22 @@ def print_report(summary: dict, vd: dict, completeness: dict, const_meta: dict,
         print("MISSING RUNS (this report is PARTIAL):")
         for arm, seeds in completeness["missing"].items():
             print(f"    {arm:<20} seeds {', '.join(str(s) for s in seeds)}")
+
+    # Every arm must have been scored on the same test set, or the comparison
+    # between arms is not a comparison of clocking strategies. Runs are read off
+    # disk by glob, so a file left over from an earlier protocol looks exactly
+    # like a current one.
+    protocols = sorted({p for s in summary.values() for p in s.get("split_protocols", [])})
+    if len(protocols) > 1 or protocols == ['"UNRECORDED"']:
+        print()
+        print("!! SPLIT PROTOCOL PROBLEM -- these arms are NOT comparable:")
+        for protocol in protocols:
+            arms_with = [a for a, s in summary.items()
+                         if protocol in s.get("split_protocols", [])]
+            label = ("UNRECORDED (predates the held-out-acquisition fix)"
+                     if protocol == '"UNRECORDED"' else f"test_acquisitions={protocol}")
+            print(f"    {label:<58} {', '.join(sorted(arms_with))}")
+        print("   Delete the stale run files and re-run the sweep.")
     print()
 
     print("-" * W)
