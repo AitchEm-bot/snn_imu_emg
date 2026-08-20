@@ -48,6 +48,15 @@ def main() -> int:
     ap.add_argument("--epochs", type=int, default=None)
     ap.add_argument("--batch-size", type=int, default=None)
     ap.add_argument("--device", default=None)
+    ap.add_argument("--seed", type=int, default=None,
+                    help="overrides snn.yaml -> train.seed. Seeds weight init AND the "
+                         "training loop, matching scripts/07 exactly, so this run can "
+                         "serve as one seed of the ablation's phase_accumulator arm.")
+    ap.add_argument("--checkpoint-every-improvement", action="store_true", default=True,
+                    help="write results/models/snn.ckpt whenever val R2 improves, and "
+                         "resume from it if it exists (default on)")
+    ap.add_argument("--no-resume", action="store_true",
+                    help="ignore any existing checkpoint and start from scratch")
     ap.add_argument("--out", type=Path, default=ROOT / "results")
     args = ap.parse_args()
 
@@ -62,6 +71,9 @@ def main() -> int:
         snn_cfg["train"]["epochs"] = args.epochs
     if args.batch_size is not None:
         snn_cfg["train"]["batch_size"] = args.batch_size
+    if args.seed is not None:
+        snn_cfg["train"]["seed"] = int(args.seed)
+    seed = int(snn_cfg["train"].get("seed", 0))
     device = args.device or snn_cfg["train"].get("device", "cpu")
 
     prepared = pipeline.prepare(data_cfg, encoder_cfg, cache_dir=args.cache_dir,
@@ -84,13 +96,22 @@ def main() -> int:
     snn_cfg["branches"] = {m: snn_cfg["branches"][m] for m in prepared["encoders"]
                            if m in snn_cfg["branches"]}
 
+    # Seed BEFORE the model is built. fit() seeds too, but only after construction,
+    # so weight initialisation would otherwise draw from whatever global RNG state
+    # the process happened to be in. scripts/07 already does this; matching it here
+    # is what lets this run stand in as one seed of the phase_accumulator arm.
+    torch.manual_seed(seed)
+    np.random.seed(seed)
+
     model = MultiRateSNN(snn_cfg, encoders=prepared["encoders"], clock=prepared["clock"])
     n_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
     log.info("SNN: %d trainable parameters across %d branches",
              n_params, len(model.branch_names))
 
+    ckpt_path = Path(args.out) / "models" / "snn.ckpt"
     model, history = fit(model, loaders["train"], loaders["val"], snn_cfg,
-                         device=device, is_snn=True, arrival_masks=masks, tag="snn")
+                         device=device, is_snn=True, arrival_masks=masks, tag="snn",
+                         checkpoint_path=ckpt_path, resume=not args.no_resume)
 
     test_report, y_true, y_pred = run_epoch(
         model, loaders["test"], None, torch.nn.MSELoss(), torch.device(device),

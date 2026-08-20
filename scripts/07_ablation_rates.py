@@ -60,6 +60,8 @@ def main() -> int:
                          "against 571 ms single-threaded on CPU. CPU throughput is "
                          "flat in thread count, so the fast way to run a sweep is N "
                          "single-threaded CPU processes in parallel, not cuda.")
+    ap.add_argument("--no-resume", action="store_true",
+                    help="ignore any existing checkpoint and start from scratch")
     ap.add_argument("--out", type=Path, default=ROOT / "results" / "ablation_rates.json")
     args = ap.parse_args()
 
@@ -145,8 +147,12 @@ def main() -> int:
         np.random.seed(seed)
 
         model = MultiRateSNN(cfg, encoders=prepared["encoders"], clock=prepared["clock"])
+        # One checkpoint per (out-file, arm, seed) so nine parallel runs never
+        # collide, and so a killed sweep resumes each arm where it stopped.
+        ckpt_path = args.out.with_name(f"{args.out.stem}.{arm}.s{seed}.ckpt")
         model, history = fit(model, loaders["train"], loaders["val"], cfg,
-                             device=device, is_snn=True, arrival_masks=masks, tag=arm)
+                             device=device, is_snn=True, arrival_masks=masks, tag=arm,
+                             checkpoint_path=ckpt_path, resume=not args.no_resume)
         test_report, *_ = run_epoch(model, loaders["test"], None, torch.nn.MSELoss(),
                                     torch.device(device), train=False, is_snn=True,
                                     arrival_masks=masks)

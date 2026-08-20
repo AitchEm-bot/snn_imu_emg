@@ -49,6 +49,8 @@ def main() -> int:
     ap.add_argument("--epochs", type=int, default=None)
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--width-sweep", nargs="+", type=float, default=None)
+    ap.add_argument("--no-resume", action="store_true",
+                    help="ignore any existing checkpoint and start from scratch")
     ap.add_argument("--out", type=Path, default=ROOT / "results")
     args = ap.parse_args()
 
@@ -84,8 +86,10 @@ def main() -> int:
     for width in widths:
         model = Conv1dBaseline(cnn_cfg, width_multiplier=width)
         log.info("width x%.2f: %d parameters", width, model.n_parameters())
+        ckpt_path = Path(args.out) / "models" / f"cnn_x{width:g}.ckpt"
         model, history = fit(model, loaders["train"], loaders["val"], cnn_cfg,
-                             device=args.device, is_snn=False, tag=f"cnn-x{width:g}")
+                             device=args.device, is_snn=False, tag=f"cnn-x{width:g}",
+                             checkpoint_path=ckpt_path, resume=not args.no_resume)
         test_report, *_ = run_epoch(model, loaders["test"], None, torch.nn.MSELoss(),
                                     torch.device(args.device), train=False)
         log.info("  test mean R2 (active) %.4f", test_report["mean_r2_active_dofs"])

@@ -15,10 +15,24 @@
 >
 > **What to expect on re-run.** Accuracy will fall, by an unknown amount: A3
 > carries a sensor-placement shift that the old test set did not (acc and mag
-> channel means move by up to ~2 training σ, §1.1). Energy should be roughly
-> stable — the EMG delta threshold that sets the spike rate differs by only 4.1%
-> between A1+A2 and A3. But the fairness gate is an *accuracy* gate, so which CNN
-> width counts as accuracy-matched may change, and with it the 4.4×–5.7× bracket.
+> channel means move by up to ~2 training σ, §1.1). **Energy should be roughly
+> stable, and that is now measured rather than argued:** with the encoders fitted
+> on A1+A2, mean peak receptive-field activation on A3 falls only 1.5% (acc),
+> 1.4% (gyro) and 2.3% (mag), and it is activation that sets the spike rate. An
+> earlier draft of this banner justified the same conclusion from the EMG delta
+> threshold (4.1% different between sessions) — but EMG is 32 of 1,184 input
+> units, so that argument covered 2.7% of the pathway that carries 73% of the
+> SynOps. The conclusion held; the reasoning did not.
+>
+> The encoders do **not** degrade uniformly, and the exception belongs in
+> limitations: **3 of 48 magnetometer channels have >50% of A3 outside their
+> tiled range** (worst 83%), plus one accelerometer channel at 73%. Those
+> channels are substantially blind on the held-out session. Magnetometer carries
+> the least information about finger angle, so this is survivable — but it is not
+> nothing, and it should be stated rather than discovered by a reviewer.
+>
+> The fairness gate is an *accuracy* gate, so which CNN width counts as
+> accuracy-matched may change, and with it the 4.4×–5.7× bracket.
 >
 > Do not quote anything from this file without that caveat attached.
 
@@ -462,8 +476,10 @@ cross-session.
 
 ## 8. Verification
 
-**32 tests passing** (20 + 12 new in `tests/test_split_protocol.py`, which guard
-the split protocol and reproduce the §1.1 defect deliberately). Independently
+**40 tests passing** (20, + 13 in `tests/test_split_protocol.py` guarding the
+split protocol and window budget, + 7 in `tests/test_checkpoint_resume.py`
+guarding crash recovery). The §1.1 defect and the defect-17 budget truncation are
+both reproduced deliberately. Independently
 verified this round: SynOps layer pairing;
 CUBA-LIF matches Loihi semantics; state reset between batches; normaliser and
 encoders fitted on training windows only; the 128,349 window count; and — across
@@ -492,10 +508,28 @@ updates (126,144) agree **to the digit**, as deterministic terms should.
 | 14 | **`build_lava_network` passed float decays to a fixed-point model** | `du = dv = 0`; no membrane leak in the Lava graph |
 | 15 | decimation reported as 20×; encoder/hidden as 2.24×; RMSE as degrees | actually 6.5×, 2.74×, standardized units |
 | 16 | **`data.yaml`'s split protocol read by nothing; A3 trained on** | reported R² was a within-session score (§1.1) |
+| 17 | **window budget was a truncated stride, so it sampled a prefix** | at the 4,000 budget every run used, the last 1,202 training windows (1.3%) were unreachable; at the 36,000 and 72,000 budgets proposed for the full run, **22.7%** |
+| 18 | **`fit()` held the best model in RAM until it returned** | a crash at hour 50 of a 65-hour run left nothing to resume from |
+| 19 | **script 03 seeded after model construction; script 07 seeds before** | the headline run and the ablation's `phase_accumulator` arm were not the same experiment (0.8221 vs 0.8196) |
 
-Defect 16 is fixed in code but **not yet in the numbers** — every figure in this
-file predates the fix and is stale until the pipeline is re-run. See the banner
+Defects 16–19 are fixed in code but **not yet in the numbers** — every figure in
+this file predates them and is stale until the pipeline is re-run. See the banner
 at the top.
+
+**On 17.** `subsample` used `windows[::n // budget][:budget]`, which spans the
+whole split only when the budget happens to divide it. It is now `i * n // budget`
+— one pick per equal-sized bin, which always spans and never repeats a window.
+The effect on the reported 4,000-window runs was small (1.3% of the tail, and
+those numbers are stale regardless); the reason it is listed is that the budgets
+under consideration for the full-scale run would have dropped 22.7%, and not a
+random 22.7% — windows are ordered by acquisition, so it was the final session's
+last repetitions. Guarded by `test_subsample_spans_the_whole_split_at_every_budget`,
+which fails against the old implementation at 6 of 10 budgets.
+
+**On 19.** With the seeding order matched, `scripts/03` and the ablation's
+`phase_accumulator` arm now return **bit-identical test R²** on the same seed and
+budget (verified end to end: both −0.1604 on a 300-window / 2-epoch smoke run).
+Script 03 can therefore serve as one seed of that arm rather than duplicating it.
 
 **Still outstanding:** `spike_rate_penalty` (`train/loops.py:38-54`) builds a tensor
 from Python floats and carries **no gradient**, so the accuracy–energy frontier

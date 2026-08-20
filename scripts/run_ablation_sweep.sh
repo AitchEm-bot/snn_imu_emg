@@ -14,10 +14,17 @@
 # re-evaluated every epoch. These must match scripts/03 for the ablation to share
 # the SNN's encoder calibration.
 #
+# RESUMABLE. Each run checkpoints every epoch to
+# results/ablation/<arm>_seed<seed>.<arm>.s<seed>.ckpt and resumes from it if the
+# file exists, so re-running this script after a reboot, an OOM or a reclaimed
+# machine continues each arm where it stopped rather than starting over. On a
+# borrowed machine with a hard deadline that is the difference between partial
+# results and none. Pass --no-resume to force a clean start.
+#
 # Test is left uncapped deliberately. It costs one extra forward pass per run over
 # ~13k windows, and at ~28 KiB/window nine parallel processes hold ~3.4 GB of test
 # windows -- comfortable on this machine's 64 GB. Cap it with --max-test-windows
-# on a smaller box; the subsample is strided, so it stays a uniform sample of A3.
+# on a smaller box; the subsample is uniform, so it stays a uniform sample of A3.
 set -u
 
 ROOT="C:/Users/MIS/Desktop/Coding/Research_Projects/snn_imu_emg"

@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import copy
 import logging
+import os
 import time
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -94,9 +96,48 @@ def run_epoch(model, loader, optimiser, criterion, device, *, train: bool,
     return report, y_true, y_pred
 
 
+def _save_checkpoint(path: Path, *, epoch, model, optimiser, scheduler, best_score,
+                     best_state, bad_epochs, history) -> None:
+    """Write resumable state atomically.
+
+    Atomic because the interesting failure is the machine dying mid-write: a
+    half-written checkpoint that torch.load rejects is worse than no checkpoint,
+    since it destroys the only copy of a run that may be dozens of hours old.
+    Write to a sibling temp file, then os.replace, which is atomic on NTFS and
+    POSIX alike.
+    """
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    torch.save({
+        "epoch": epoch,
+        "model_state": model.state_dict(),
+        "optimiser_state": optimiser.state_dict(),
+        "scheduler_state": scheduler.state_dict() if scheduler is not None else None,
+        "best_score": float(best_score),
+        "best_state": best_state,
+        "bad_epochs": int(bad_epochs),
+        "history": history,
+        # Restored on resume so a resumed run continues the same dropout and
+        # shuffling stream. Without it a resume silently becomes a different
+        # experiment from the run it claims to continue.
+        "torch_rng_state": torch.get_rng_state(),
+        "numpy_rng_state": np.random.get_state(),
+    }, tmp)
+    os.replace(tmp, path)
+
+
 def fit(model, train_loader, val_loader, cfg: dict, *, device: str = "cpu",
-        is_snn: bool = False, arrival_masks=None, tag: str = "model"):
-    """Train with early stopping on validation mean R^2. Returns (model, history)."""
+        is_snn: bool = False, arrival_masks=None, tag: str = "model",
+        checkpoint_path=None, resume: bool = True):
+    """Train with early stopping on validation mean R^2. Returns (model, history).
+
+    ``checkpoint_path`` makes the run survivable. Best-so-far state is written
+    there every time validation improves, and if the file already exists the run
+    resumes from it rather than starting over. Nothing about the training
+    trajectory changes -- the same epochs run in the same order with the same RNG
+    stream; only the ability to lose 50 hours to a reboot does.
+    """
     train_cfg = cfg.get("train", cfg)
     torch.manual_seed(int(train_cfg.get("seed", 0)))
 
@@ -113,8 +154,34 @@ def fit(model, train_loader, val_loader, cfg: dict, *, device: str = "cpu",
     patience = int(train_cfg.get("early_stopping_patience", 10))
     best_score, best_state, bad_epochs = -np.inf, None, 0
     history = []
+    start_epoch = 0
 
-    for epoch in range(epochs):
+    ckpt = Path(checkpoint_path) if checkpoint_path else None
+    if ckpt is not None and resume and ckpt.exists():
+        state = torch.load(ckpt, map_location=device, weights_only=False)
+        model.load_state_dict(state["model_state"])
+        optimiser.load_state_dict(state["optimiser_state"])
+        if scheduler is not None and state.get("scheduler_state") is not None:
+            scheduler.load_state_dict(state["scheduler_state"])
+        best_score = state["best_score"]
+        best_state = state["best_state"]
+        bad_epochs = state["bad_epochs"]
+        history = state["history"]
+        start_epoch = int(state["epoch"]) + 1
+        torch.set_rng_state(state["torch_rng_state"].cpu()
+                            if hasattr(state["torch_rng_state"], "cpu")
+                            else state["torch_rng_state"])
+        np.random.set_state(state["numpy_rng_state"])
+        log.info("  [%s] RESUMED from %s at epoch %d (best val R2 %.4f)",
+                 tag, ckpt, start_epoch, best_score)
+        if start_epoch >= epochs:
+            log.info("  [%s] checkpoint is already complete; nothing to train", tag)
+            if best_state is not None:
+                model.load_state_dict(best_state)
+            return model, {"history": history, "best_val_r2": float(best_score),
+                           "resumed": True}
+
+    for epoch in range(start_epoch, epochs):
         started = time.time()
         train_report, *_ = run_epoch(
             model, train_loader, optimiser, criterion, device, train=True,
@@ -135,15 +202,26 @@ def fit(model, train_loader, val_loader, cfg: dict, *, device: str = "cpu",
         log.info("  [%s] epoch %2d  train loss %.4f  val R2 %.4f  (%.1fs)",
                  tag, epoch, train_report["loss"], score, time.time() - started)
 
-        if np.isfinite(score) and score > best_score:
+        improved = bool(np.isfinite(score) and score > best_score)
+        if improved:
             best_score, bad_epochs = score, 0
             best_state = copy.deepcopy(model.state_dict())
         else:
             bad_epochs += 1
-            if bad_epochs >= patience:
-                log.info("  [%s] early stop at epoch %d (best val R2 %.4f)",
-                         tag, epoch, best_score)
-                break
+
+        # Every epoch, not only on improvement: a resume must not repeat epochs
+        # that already ran, or the patience counter restarts and early stopping
+        # stops meaning what it says.
+        if ckpt is not None:
+            _save_checkpoint(ckpt, epoch=epoch, model=model, optimiser=optimiser,
+                             scheduler=scheduler, best_score=best_score,
+                             best_state=best_state, bad_epochs=bad_epochs,
+                             history=history)
+
+        if not improved and bad_epochs >= patience:
+            log.info("  [%s] early stop at epoch %d (best val R2 %.4f)",
+                     tag, epoch, best_score)
+            break
 
     if best_state is not None:
         model.load_state_dict(best_state)

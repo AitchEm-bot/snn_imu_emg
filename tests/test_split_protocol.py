@@ -216,6 +216,48 @@ def test_budgets_apply_per_split_not_to_the_pool(recordings, data_cfg, encoder_c
     assert len(unbudgeted["splits"]["train"]) > 50, "fixture must exercise the cap"
 
 
+def test_subsample_spans_the_whole_split_at_every_budget():
+    """REGRESSION: a budget must sample the whole recording, not a prefix of it.
+
+    `windows[::step][:budget]` with `step = n // budget` only spans the full list
+    when the budget happens to divide it. On the real training split (n=93,180) a
+    budget of 4,000 gave step 23 and covered 98.7% -- fine, and the budget every
+    reported run used, which is why this went unnoticed. But 36,000 gave step 2
+    and 72,000 gave step 1, and BOTH covered only 77.3%: the tail of the list was
+    silently discarded. Windows are ordered by acquisition, so what got dropped
+    was not a random 23% but the last repetitions of the final session.
+
+    Both of those budgets were on the table for the full-scale run. The property
+    is that coverage does not depend on arithmetic luck.
+    """
+    n = 93_180
+    corpus = list(range(n))
+
+    for budget in (1, 2, 1_000, 4_000, 8_000, 16_000, 36_000, 46_590, 72_000, n - 1):
+        picked = subsample(corpus, budget)
+        bin_width = n / budget          # one pick per equal-sized bin
+
+        assert len(picked) == budget
+        assert len(set(picked)) == budget, f"budget {budget} selected a window twice"
+        assert picked == sorted(picked), "order must survive -- splits read it"
+
+        # The tail is what the bug ate, so assert on the tail directly: the last
+        # pick must sit within one bin of the end. Systematic sampling takes each
+        # bin's left edge, so it never selects the final element -- but it must
+        # never leave a gap larger than a bin either, which is exactly what
+        # truncating a stride did (21,181 windows unreachable at budget 36,000).
+        assert (n - 1) - picked[-1] <= bin_width, (
+            f"budget {budget} leaves {(n - 1) - picked[-1]} windows past its last "
+            f"pick, {((n - 1) - picked[-1]) / bin_width:.1f} bins' worth -- the "
+            f"tail of the split is being discarded")
+
+        gaps = [b - a for a, b in zip(picked, picked[1:])]
+        if gaps:
+            assert max(gaps) <= bin_width + 1, (
+                f"budget {budget} samples unevenly (largest gap {max(gaps)} against "
+                f"a {bin_width:.1f} bin), so some stretch is under-represented")
+
+
 def test_subsample_is_deterministic_and_within_budget(windows):
     first = subsample(windows, 25)
     assert len(first) == 25

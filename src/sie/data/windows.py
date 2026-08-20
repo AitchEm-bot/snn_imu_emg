@@ -234,17 +234,25 @@ def split_by_acquisition(windows: list[MultiRateWindow], test_acquisitions: tupl
 
 
 def subsample(windows: list[MultiRateWindow], budget: int | None) -> list[MultiRateWindow]:
-    """Deterministic stride-based subsample to at most ``budget`` windows.
+    """Deterministic uniform subsample to at most ``budget`` windows.
 
     Applied per split, never to the pooled list before splitting. Subsampling
     first ties the size of every split to the corpus's internal proportions --
     holding out a 4-minute session out of 42 minutes then left the test set at
     ~400 windows regardless of what the budget was meant to buy.
 
-    Strided rather than random so the repetition and session structure survives,
+    Uniform rather than random so the repetition and session structure survives,
     and so a rerun with the same budget sees the same windows.
+
+    The index is ``i * n // budget`` rather than a fixed stride. A stride of
+    ``n // budget`` truncated to ``budget`` items only spans the whole list when
+    the budget happens to divide it: at n=93,180 a budget of 4,000 (step 23)
+    covered 98.7%, but 36,000 (step 2) and 72,000 (step 1) both covered only
+    77.3% -- silently dropping the tail of the last acquisition, which is not a
+    random 23% but systematically the latest repetitions. Integer scaling always
+    spans the full range and stays strictly increasing for any budget < n.
     """
     if not budget or len(windows) <= budget:
         return windows
-    step = len(windows) // budget
-    return windows[::step][:budget]
+    n = len(windows)
+    return [windows[i * n // budget] for i in range(budget)]
