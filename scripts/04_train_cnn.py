@@ -64,7 +64,8 @@ def main() -> int:
 
     data_cfg = yaml.safe_load(args.data_config.read_text(encoding="utf-8"))
     if args.calibration_repetitions is not None:
-        data_cfg.setdefault("splits", {})["calibration_repetitions"] = \n            list(args.calibration_repetitions)
+        data_cfg.setdefault("splits", {})["calibration_repetitions"] = list(
+            args.calibration_repetitions)
     encoder_cfg = yaml.safe_load(args.encoder_config.read_text(encoding="utf-8"))
     cnn_cfg = yaml.safe_load(args.cnn_config.read_text(encoding="utf-8"))
     train_cfg = cnn_cfg.setdefault("train", {})
