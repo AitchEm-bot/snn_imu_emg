@@ -65,6 +65,10 @@ def main() -> int:
                     help="leading timing batches discarded, for BOTH models")
     ap.add_argument("--batch-size", type=int, default=16,
                     help="batch size for SynOps counting and for BOTH models' timing")
+    ap.add_argument("--calibration-repetitions", type=int, nargs="*", default=None,
+                    help="overrides configs/data.yaml -> splits.calibration_repetitions, "
+                         "so SynOps are counted over the same test windows the "
+                         "quoted accuracies were measured on")
     ap.add_argument("--timing-note", default="",
                     help="recorded verbatim next to the wall-clock numbers, e.g. what "
                          "else was running on the machine while they were measured")
@@ -85,6 +89,9 @@ def main() -> int:
 
     energy_cfg = yaml.safe_load(args.energy_config.read_text(encoding="utf-8"))
     data_cfg = yaml.safe_load(args.data_config.read_text(encoding="utf-8"))
+    if args.calibration_repetitions is not None:
+        data_cfg.setdefault("splits", {})["calibration_repetitions"] = list(
+            args.calibration_repetitions)
     encoder_cfg = yaml.safe_load(args.encoder_config.read_text(encoding="utf-8"))
     results_dir = Path(args.results)
 

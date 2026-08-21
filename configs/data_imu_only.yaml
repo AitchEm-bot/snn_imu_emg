@@ -1,0 +1,134 @@
+# MODALITY ABLATION VARIANT -- IMU only, EMG removed
+#
+# Which sensors does predicting finger joint angle actually need? The full model
+# spends 97.3% of its input representation and ~66% of its total energy encoding
+# the IMU, while EMG -- the signal muscles actually produce when fingers move --
+# holds 32 of 1,184 input units. That allocation was never chosen; it falls out
+# of the population encoder giving each IMU channel 8 units and the delta encoder
+# giving each EMG channel 2.
+#
+# The clock stays at 1111 Hz / 222 ticks in every variant, so the ONLY thing that
+# differs between them is which sensors are present. That makes accuracy directly
+# comparable. It does leave the IMU-only arm paying for a tick grid faster than
+# any of its sensors needs, so read its ENERGY as an upper bound, not a design.
+#
+# Generated from configs/data.yaml. Do not edit by hand -- edit that and rerun.
+
+# NinaPro DB8 acquisition, decimation and windowing.
+# See ARCHITECTURE.md §2 for why decimation is the first step and not an optimisation.
+
+source:
+  base_url: "https://ninapro.hevs.ch/files/DB8"
+  # Filenames are S{subject}_E1_A{acquisition}.mat
+  # Direct HTTP. No login, no registration, no license click-through.
+  # Server supports Range requests -> downloads resume.
+  filename_template: "S{subject}_E1_A{acquisition}.mat"
+  approx_bytes_per_file: 1_000_769_862      # measured on S1_E1_A1.mat
+
+scope:
+  # PROTOTYPE SCOPE: one subject, end-to-end. Scale by editing this list only.
+  subjects: [1]                              # 1..10 able-bodied, 11..12 transradial amputees
+  acquisitions: [1, 2, 3]                    # A1,A2 = 10 reps (train/val); A3 = 2 reps (test)
+  # READ BY src/sie/pipeline.py::resolve_split_protocol. DB8's designated
+  # held-out acquisition; every window from it is test, and none is trained on.
+  test_acquisition: 3
+
+download:
+  dest: "data/raw"
+  resume: true
+  chunk_bytes: 8_388_608                     # 8 MiB
+  verify_size: true
+  # Delete the 1 GB raw .mat once its decimated cache exists. Set false to keep raws.
+  evict_raw_after_decimate: true
+
+# ---------------------------------------------------------------------------
+# Decimation: NinaPro ships every channel upsampled to 2 kHz and synchronised.
+# We restore each modality to the rate its sensor actually produced, which is
+# the rate mismatch this study is about.
+# ---------------------------------------------------------------------------
+decimate:
+  shipped_rate_hz: 2000
+  method: "polyphase"                        # scipy.signal.resample_poly, anti-aliased
+  dtype: "float32"
+  dest: "data/interim"
+
+modalities:
+  emg:
+    columns: 16
+    native_rate_hz: 1111
+    role: unused            # ABLATED OUT (IMU only, EMG removed)
+    encoder: delta
+  acc:
+    columns: 48                              # 16 sensors x 3 axes
+    native_rate_hz: 148
+    role: input
+    encoder: rate
+  gyro:
+    columns: 48
+    native_rate_hz: 148
+    role: input
+    encoder: rate
+  mag:
+    columns: 48
+    native_rate_hz: 74
+    role: input
+    encoder: rate
+  glove:
+    columns: 18
+    native_rate_hz: 100
+    role: target                             # 18-DOF regression target
+    encoder: null
+
+labels:
+  # Carried through for stratification and per-movement error breakdown only.
+  # NOT the training target.
+  use: restimulus                            # relabelled (movement-onset corrected)
+  n_classes: 10                              # rest + 9 movements
+  repetition_field: rerepetition
+
+windows:
+  length_ms: 200                             # analysis window
+  stride_ms: 20                              # -> 50 predictions/s
+  # Target is the glove vector at the window's right edge (causal, no lookahead).
+  target_alignment: right_edge
+  drop_incomplete: true
+
+normalisation:
+  # Per channel, fitted on the TRAINING split only and applied to val/test.
+  # There is no `fit_on` key: which acquisitions that means is decided by
+  # `splits` below, and a second place to say it is a second place to drift.
+  method: "zscore"                           # emg often better with "robust"
+
+splits:
+  # READ BY src/sie/pipeline.py::resolve_split_protocol. Both keys are required;
+  # there are no code-side defaults, deliberately.
+  #
+  # test = the whole of `scope.test_acquisition` (A3). Held out by SESSION, not by
+  # repetition: between acquisitions the armband is removed and re-donned, which
+  # moves acc/mag channel means by up to ~2 training sigma. A repetition-wise
+  # holdout keeps the electrodes where they were and measures something easier.
+  #
+  # val  = these repetitions of the remaining acquisitions (A1, A2).
+  val_repetitions: [9, 10]
+
+  # READ BY src/sie/pipeline.py::resolve_split_protocol. OPTIONAL, and it changes
+  # what the reported accuracy MEANS, so it is off by default and must be turned
+  # on deliberately.
+  #
+  # Empty  -> STRICT: the held-out session is normalised with A1+A2's statistics.
+  #           The model must absorb the doff/don shift unaided. Measured on S1:
+  #           test R2 collapses to ~0.08 mean / ~0.28 median from ~0.85
+  #           within-session, for BOTH the SNN and the CNN.
+  # [1]    -> CALIBRATED: repetition 1 of the test acquisition is spent re-fitting
+  #           the normaliser and is EXCLUDED from the test set; repetition 2 is
+  #           scored through it. This models what a real device does when it is
+  #           put on. Recovers most of the loss (diagnostic: ~0.66 mean / ~0.74
+  #           median), because the shift is first-order -- per-channel offset and
+  #           scale, not a change in the signal-to-angle mapping.
+  #
+  # Report BOTH. The gap between them is the cost of donning the band, and it is
+  # a finding rather than an inconvenience. Overridable per run with
+  # --calibration-repetitions on scripts 03/04/07.
+  calibration_repetitions: []
+  # No seed: the split is deterministic. Nothing here is drawn at random, and a
+  # seed would imply otherwise. Training seeds live in snn.yaml / --seed.

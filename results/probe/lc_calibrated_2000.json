@@ -1,0 +1,86 @@
+{
+  "protocols": {
+    "strict": {
+      "split_protocol": {
+        "kind": "held-out acquisition (cross-session), no recalibration",
+        "test_acquisitions": [
+          3
+        ],
+        "val_repetitions": [
+          9,
+          10
+        ],
+        "calibration_repetitions": [],
+        "n_windows_available": {
+          "train": 93180,
+          "val": 21951,
+          "test": 13218,
+          "calibration": 0
+        },
+        "n_windows_used": {
+          "train": 2000,
+          "val": 500,
+          "test": 13218,
+          "calibration": 0
+        },
+        "budgets": {
+          "train": 2000,
+          "val": 500,
+          "test": null
+        }
+      },
+      "cnn": {},
+      "snn": {
+        "mean_active": 0.09211383627396257,
+        "median_per_dof": 0.301865514678976,
+        "worst_dof": -3.1813430548135964,
+        "n_dofs_above_half": 2,
+        "rmse_mean": 0.7656778963301711
+      }
+    },
+    "calibrated": {
+      "split_protocol": {
+        "kind": "held-out acquisition, recalibrated on a held-out slice of it",
+        "test_acquisitions": [
+          3
+        ],
+        "val_repetitions": [
+          9,
+          10
+        ],
+        "calibration_repetitions": [
+          1
+        ],
+        "n_windows_available": {
+          "train": 93180,
+          "val": 21951,
+          "test": 5642,
+          "calibration": 7576
+        },
+        "n_windows_used": {
+          "train": 2000,
+          "val": 500,
+          "test": 5642,
+          "calibration": 7576
+        },
+        "budgets": {
+          "train": 2000,
+          "val": 500,
+          "test": null
+        }
+      },
+      "cnn": {},
+      "snn": {
+        "mean_active": 0.5536852695621781,
+        "median_per_dof": 0.6583830256656136,
+        "worst_dof": -0.19600344429895666,
+        "n_dofs_above_half": 13,
+        "rmse_mean": 0.7595105388202518
+      }
+    }
+  },
+  "max_windows": 2000,
+  "calibration_repetitions": [
+    1
+  ]
+}

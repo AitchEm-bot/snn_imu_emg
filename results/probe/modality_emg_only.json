@@ -1,0 +1,158 @@
+{
+  "protocols": {
+    "strict": {
+      "split_protocol": {
+        "kind": "held-out acquisition (cross-session), no recalibration",
+        "test_acquisitions": [
+          3
+        ],
+        "val_repetitions": [
+          9,
+          10
+        ],
+        "calibration_repetitions": [],
+        "n_windows_available": {
+          "train": 93180,
+          "val": 21951,
+          "test": 13218,
+          "calibration": 0
+        },
+        "n_windows_used": {
+          "train": 4000,
+          "val": 500,
+          "test": 13218,
+          "calibration": 0
+        },
+        "budgets": {
+          "train": 4000,
+          "val": 500,
+          "test": null
+        }
+      },
+      "cnn": {
+        "0.06": {
+          "mean_active": 0.015648408964333813,
+          "median_per_dof": 0.3588380719964365,
+          "worst_dof": -4.99852276118222,
+          "n_dofs_above_half": 3,
+          "rmse_mean": 0.762969763914996
+        },
+        "0.12": {
+          "mean_active": 0.10543349758544115,
+          "median_per_dof": 0.44541769753916177,
+          "worst_dof": -4.912718856066952,
+          "n_dofs_above_half": 8,
+          "rmse_mean": 0.712597181473305
+        },
+        "0.25": {
+          "mean_active": 0.12224783128721237,
+          "median_per_dof": 0.5536274392189059,
+          "worst_dof": -6.076633751454363,
+          "n_dofs_above_half": 11,
+          "rmse_mean": 0.6680087240156974
+        },
+        "0.5": {
+          "mean_active": 0.09979588151298399,
+          "median_per_dof": 0.5849681074072656,
+          "worst_dof": -6.862370936650997,
+          "n_dofs_above_half": 12,
+          "rmse_mean": 0.6563417032351047
+        },
+        "1": {
+          "mean_active": -0.01699970316281628,
+          "median_per_dof": 0.6162805624449705,
+          "worst_dof": -9.116474731499634,
+          "n_dofs_above_half": 11,
+          "rmse_mean": 0.6586210358029612
+        }
+      },
+      "snn": {
+        "mean_active": -0.019083830552671415,
+        "median_per_dof": 0.5598019331204722,
+        "worst_dof": -8.220008106900131,
+        "n_dofs_above_half": 12,
+        "rmse_mean": 0.6807822157728418
+      }
+    },
+    "calibrated": {
+      "split_protocol": {
+        "kind": "held-out acquisition, recalibrated on a held-out slice of it",
+        "test_acquisitions": [
+          3
+        ],
+        "val_repetitions": [
+          9,
+          10
+        ],
+        "calibration_repetitions": [
+          1
+        ],
+        "n_windows_available": {
+          "train": 93180,
+          "val": 21951,
+          "test": 5642,
+          "calibration": 7576
+        },
+        "n_windows_used": {
+          "train": 4000,
+          "val": 500,
+          "test": 5642,
+          "calibration": 7576
+        },
+        "budgets": {
+          "train": 4000,
+          "val": 500,
+          "test": null
+        }
+      },
+      "cnn": {
+        "0.06": {
+          "mean_active": 0.33265635515903275,
+          "median_per_dof": 0.34967666398065783,
+          "worst_dof": -0.08445468253418764,
+          "n_dofs_above_half": 4,
+          "rmse_mean": 0.9534438956158245
+        },
+        "0.12": {
+          "mean_active": 0.41969965621582583,
+          "median_per_dof": 0.4282543385037772,
+          "worst_dof": -0.10490763970717865,
+          "n_dofs_above_half": 7,
+          "rmse_mean": 0.888026019864643
+        },
+        "0.25": {
+          "mean_active": 0.4812458724295211,
+          "median_per_dof": 0.5167201120873731,
+          "worst_dof": -0.028059404256683962,
+          "n_dofs_above_half": 11,
+          "rmse_mean": 0.8367217525406488
+        },
+        "0.5": {
+          "mean_active": 0.5242996589952698,
+          "median_per_dof": 0.6064647369225852,
+          "worst_dof": -0.018375031944195097,
+          "n_dofs_above_half": 12,
+          "rmse_mean": 0.7969497385676957
+        },
+        "1": {
+          "mean_active": 0.5305746735768984,
+          "median_per_dof": 0.6441702666886745,
+          "worst_dof": -0.09295532472627221,
+          "n_dofs_above_half": 12,
+          "rmse_mean": 0.7865519800145149
+        }
+      },
+      "snn": {
+        "mean_active": 0.4774168098289301,
+        "median_per_dof": 0.5842048923313516,
+        "worst_dof": -0.07158145549380968,
+        "n_dofs_above_half": 11,
+        "rmse_mean": 0.8278921907630967
+      }
+    }
+  },
+  "max_windows": 4000,
+  "calibration_repetitions": [
+    1
+  ]
+}

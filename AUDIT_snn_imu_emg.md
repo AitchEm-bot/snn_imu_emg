@@ -1,3 +1,8 @@
+> **Dated audit, 2026-08-08. SUPERSEDED IN PART.** H3 (the split) is now fixed
+> AND re-measured — see `RESULTS.md` §A. The 5.7x figure this audit analyses was
+> withdrawn on re-measurement and is now **1.22x**. The audit is kept as the
+> record of what was known at the time.
+
 # Validity Audit — Marwa's Multi-Rate SNN (`snn_imu_emg`)
 
 **Auditor:** Claude (5 parallel subagents + independent code execution), for Hani Moustafa

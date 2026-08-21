@@ -1,42 +1,272 @@
 # Results — Multi-Rate SNN on NinaPro DB8
 
-> ## ⚠ EVERY NUMBER BELOW IS STALE
+> ## READ THIS FIRST — the headline claim did not survive re-measurement
 >
-> They were produced under a **train/test split that has since been removed as a
-> bug** (see §1.1). That split held out repetitions 9–10 pooled across all three
-> acquisitions, which meant acquisition 3 — DB8's designated held-out session —
-> was **trained on**, and the reported accuracy was a *within-session* score.
+> **The project's goal is higher accuracy at lower energy. On this dataset, with
+> this architecture, that combination has not been achieved, and §A documents
+> exactly how we established that.**
 >
-> The code now holds out acquisition 3 as whole-session test, per
-> `configs/data.yaml`. **The old protocol is gone and these numbers are no longer
-> reproducible by any code path in this repository.** They are retained only as a
-> record of what was measured, and will be overwritten when the pipeline is
-> re-run.
+> Sections 1–10 below are the **prior record**, produced under a train/test split
+> that has since been removed as a bug (§1.1): acquisition 3, DB8's designated
+> held-out session, was being trained on, so every accuracy figure in them is a
+> *within-session* score. **Section A supersedes them.** They are retained because
+> a result that was withdrawn is part of the evidence, not an embarrassment to
+> delete.
 >
-> **What to expect on re-run.** Accuracy will fall, by an unknown amount: A3
-> carries a sensor-placement shift that the old test set did not (acc and mag
-> channel means move by up to ~2 training σ, §1.1). **Energy should be roughly
-> stable, and that is now measured rather than argued:** with the encoders fitted
-> on A1+A2, mean peak receptive-field activation on A3 falls only 1.5% (acc),
-> 1.4% (gyro) and 2.3% (mag), and it is activation that sets the spike rate. An
-> earlier draft of this banner justified the same conclusion from the EMG delta
-> threshold (4.1% different between sessions) — but EMG is 32 of 1,184 input
-> units, so that argument covered 2.7% of the pathway that carries 73% of the
-> SynOps. The conclusion held; the reasoning did not.
+> | | prior record (§2–§7) | **re-measured (§A)** |
+> |---|---|---|
+> | SNN accuracy | R² 0.8221 *(within-session)* | **0.5544** calibrated cross-session |
+> | energy at matched accuracy | 4.4×–5.7× | **1.22×** |
+> | matched CNN | ×0.20 / ×0.25 (23k–32k params) | **×0.06 (4,638 params)** |
 >
-> The encoders do **not** degrade uniformly, and the exception belongs in
-> limitations: **3 of 48 magnetometer channels have >50% of A3 outside their
-> tiled range** (worst 83%), plus one accelerometer channel at 73%. Those
-> channels are substantially blind on the held-out session. Magnetometer carries
-> the least information about finger angle, so this is survivable — but it is not
-> nothing, and it should be stated rather than discovered by a reviewer.
->
-> The fairness gate is an *accuracy* gate, so which CNN width counts as
-> accuracy-matched may change, and with it the 4.4×–5.7× bracket.
->
-> Do not quote anything from this file without that caveat attached.
+> Every energy figure anywhere in this file is **estimated from published
+> per-operation constants, not measured on neuromorphic silicon.**
 
 ---
+
+## A. Cross-session re-measurement (2026-08-21)
+
+Everything in this section was produced after the split fix, on subject 1, and
+supersedes §2–§7. Raw outputs are in `results/probe/`.
+
+### A.1 Two protocols, and why both are reported
+
+`splits.calibration_repetitions` in `configs/data.yaml` selects between them.
+
+| protocol | what the model is given | what it models |
+|---|---|---|
+| **strict** | A3 normalised with A1+A2's statistics | a device that is never recalibrated after being put on |
+| **calibrated** | A3 rep 1 re-fits the normaliser and is **excluded** from test; rep 2 is scored through it | a device that calibrates for a few seconds on don |
+
+Train and val keep the training statistics under both. Only the deployment side
+is recalibrated, and never on the windows being scored. **Off by default** — it
+moves the headline by 8×, so it is a protocol decision to be made deliberately.
+
+### A.2 The cross-session collapse
+
+Same weights, same held-out session, scored both ways (`scripts/09`):
+
+| model | params | **strict** mean / median | **calibrated** mean / median |
+|---|---|---|---|
+| CNN ×0.04 | 3,094 | −0.2074 / 0.1674 | 0.4515 / 0.4991 |
+| **CNN ×0.06** | **4,638** | −0.3075 / 0.0555 | **0.5612 / 0.6691** |
+| CNN ×0.08 | 6,218 | −0.0817 / 0.0920 | 0.5953 / 0.6637 |
+| CNN ×0.10 | 8,327 | −0.2216 / 0.0682 | 0.5827 / 0.6488 |
+| CNN ×0.12 | 11,164 | −0.0465 / 0.1542 | 0.6657 / 0.7720 |
+| CNN ×0.15 | 15,239 | −0.2055 / 0.1898 | 0.6425 / 0.7224 |
+| CNN ×0.18 | 19,969 | 0.0982 / 0.1631 | 0.6656 / 0.7678 |
+| CNN ×0.20 | 23,268 | 0.1104 / 0.2282 | 0.6825 / 0.7678 |
+| **CNN ×0.25** | 32,178 | 0.0791 / 0.2830 | **0.6948 / 0.7887** ← best anywhere |
+| CNN ×0.35 | 54,967 | 0.1072 / 0.2623 | 0.6596 / 0.7758 |
+| CNN ×0.5 | 100,178 | 0.1297 / 0.1903 | 0.6690 / 0.7846 |
+| CNN ×1 | 343,698 | 0.1432 / 0.2005 | 0.6933 / 0.7821 |
+| CNN ×2 | 1,260,818 | 0.1803 / 0.2678 | 0.6846 / 0.7900 |
+| **SNN** | **221,458** | −0.1035 / 0.4510 | **0.5544 / 0.6497** |
+
+Validation R² (same sessions as training) is **0.82–0.89** for these same runs.
+So the three regimes are:
+
+**within-session ≈ 0.85  →  cross-session ≈ 0.10  →  cross-session calibrated ≈ 0.55–0.69**
+
+Both architectures collapse identically, which makes this a property of the
+**problem**, not of one model. Training is not broken: val R² matches or beats
+the previously published test numbers.
+
+**The cause is first-order and fixable.** With encoders fitted on A1+A2, mean
+peak receptive-field activation on A3 falls only **1.5% (acc), 1.4% (gyro), 2.3%
+(mag)** — the encoders still represent the session fine. What moves is the
+per-channel offset and scale, which is what re-donning the band does, and what
+recalibration corrects.
+
+*Exception, for limitations:* **3 of 48 magnetometer channels have >50% of A3
+outside their tiled range** (worst 83%), plus one accelerometer channel at 73%.
+Those channels are substantially blind on the held-out session.
+
+### A.3 C2 re-measured: 1.22×, not 4.4×–5.7×
+
+Under calibration the SNN scores 0.5544. Only **CNN ×0.06** falls inside the
+`max_r2_gap = 0.02` fairness gate. Widths ×0.04–×0.12 were trained specifically
+to find it, per the pre-registered `cnn_baseline.yaml → capacity_matching` rule.
+
+| | R² | gap | energy/prediction |
+|---|---|---|---|
+| **SNN** (221,458 params) | 0.5544 | — | **1,436 nJ** |
+| **CNN ×0.06** (4,638 params) | 0.5612 | **0.0068** | **1,756 nJ** |
+
+**1.22× at matched accuracy**, estimated, one matched point, one subject.
+
+Where the old number went:
+
+```
+SNN:  1,469,285 SynOps + 126,144 neuron updates = 1,595,429 ops
+CNN:                                                381,790 ops
+                                    → the SNN does 4.18× MORE work
+
+5.111× (accumulate vs multiply-accumulate)  ÷  4.18× (op count)  =  1.22×
+```
+
+The old 5.72× decomposed as 5.111 × 1.119 — the SNN was doing roughly the *same*
+op count as its "matched" CNN, because that CNN was only matched under the
+within-session protocol. Against a genuinely matched CNN the op-count penalty
+appears and consumes the arithmetic advantage.
+
+**One width lower, at ×0.04, the ratio is 0.89× — the CNN is outright cheaper.**
+The sign is one step away.
+
+**The SNN needs 47.7× more parameters (221,458 vs 4,638) to tie.** §2's remark
+that "the SNN is not the more efficient learner" was an understatement.
+
+**No bracket is available.** §3 reported a range because quoting one side selects
+a number. Here there is no CNN below the SNN within reach — ×0.04 drops to
+0.4515, a gap of 0.103 — so this is a single matched point with the CNN slightly
+*above*, and it should be quoted with that limitation attached.
+
+### A.4 Training-set size does not buy cross-session accuracy
+
+Five budgets, same seed, same val and test (`results/probe/lc_*`):
+
+| train windows | val R² *(within-session)* | strict mean / median | **calibrated** mean / median | DOFs > 0.5 |
+|---|---|---|---|---|
+| 1,000 | 0.7750 | 0.0743 / 0.4475 | 0.5062 / 0.6311 | 12/18 |
+| 2,000 | 0.8283 | 0.0921 / 0.3019 | 0.5537 / 0.6584 | 13/18 |
+| 4,000 | 0.8333 | −0.1035 / 0.4510 | 0.5544 / 0.6497 | 14/18 |
+| **8,000** | 0.8546 | −0.1527 / 0.3762 | **0.5898 / 0.6623** | **15/18** |
+| 16,000 | **0.8606** | 0.1675 / 0.4794 | 0.5164 / 0.5998 | 13/18 |
+
+**A 16× increase in training data moves calibrated accuracy by ≤0.08 R², and the
+optimum is 8,000, after which it declines.** Meanwhile within-session accuracy
+climbs monotonically — the 16,000 run has the best validation score of all five
+and the worst cross-session score. Extra capacity is spent memorising sensor
+placement.
+
+Note also that the strict column scatters across a 0.32 range with no trend while
+the calibrated column sits in a 0.08 band: **a broken protocol cannot support a
+learning curve at all**, because it is measuring misalignment rather than
+learning.
+
+**8,000 is independently the geometric optimum.** Windows are 200 ms taken every
+20 ms, so they overlap 90%; a budget of 8,000 selects one window every 220 ms —
+the largest budget whose selected windows do not overlap at all. Only ~9,318
+non-overlapping windows exist in the training sessions.
+
+### A.5 Which sensors are doing the work
+
+Three arms, identical clock (1111 Hz, 222 ticks), budgets and seed. Only the
+input modalities differ (`configs/data_emg_only.yaml`, `data_imu_only.yaml`).
+
+**Accuracy, calibrated:**
+
+| arm | SNN (params) | CNN ×0.06 | ×0.12 | ×0.25 | ×0.5 | ×1 |
+|---|---|---|---|---|---|---|
+| full | **0.5544** (221,458) | 0.5612 | 0.6657 | **0.6948** | 0.6690 | 0.6933 |
+| EMG-only | 0.4774 (59,666) | 0.3327 | 0.4197 | 0.4812 | 0.5243 | 0.5306 |
+| **IMU-only** | 0.4885 (164,114) | 0.4518 | 0.6008 | **0.6743** | 0.6767 | 0.6694 |
+
+**Removing EMG costs the CNN 0.02 R². Removing the IMU costs it 0.21.**
+
+The IMU carries the signal. This is not the wrist-orientation sensor it sounds
+like: DB8 uses **16 IMUs co-located with the 16 EMG electrodes** on the muscle
+bellies (`acc: columns: 48 # 16 sensors x 3 axes`), so those accelerometers read
+mechanical muscle deformation, not just limb pose.
+
+*For the device:* EMG electrodes are the component needing skin contact, gel or
+dry-electrode design, and careful placement, and they drift with sweat and
+impedance. **Dropping them costs ~0.02 R².** That is the most directly useful
+engineering result here.
+
+**Energy, at calibrated accuracy:**
+
+| arm | SNN R² | SNN energy | SynOps | matched CNN | **ratio** |
+|---|---|---|---|---|---|
+| full | 0.5544 | 1,436 nJ | 1,469,285 | ×0.06 (0.5612, gap 0.0068) | **1.22×** |
+| **EMG-only** | 0.4774 | **510 nJ** | 452,502 | ×0.25 (0.4812, gap 0.0038) | **5.18×** |
+| IMU-only | 0.4885 | 1,083 nJ | 1,162,105 | *none in gate* (closest ×0.06, gap 0.0366) | — |
+
+**The SNN's advantage is 5.18× on EMG alone and 1.22× once the IMU is added.**
+
+Two effects compound. The SNN gets dearer: the IMU's population encoder emits
+~8,400 spikes/prediction against EMG's 556, taking the bill from 452K to 1,469K
+SynOps. The CNN gets cheaper: EMG-only it needs ×0.25 and 2,637 nJ to reach
+0.4812 (its accuracy climbs across the whole width sweep, 0.33 → 0.53), whereas
+given the IMU it gets there at ×0.06 for 1,756 nJ.
+
+> **Spike coding pays off on sparse, event-like signals (EMG) and is penalised on
+> dense continuous ones (IMU), where convolution is the efficient representation.**
+
+This also reframes §5: the SNN's efficiency comes from **delta-coding EMG**, not
+from multi-rate clocking. C1 remains unsupported; the mechanism that does work
+was never the one the claim was about.
+
+### A.6 Where the SNN's energy goes
+
+Encoder SynOps by modality, measured over 512 calibrated test windows:
+
+| modality | input units | encoder SynOps/pred | share |
+|---|---|---|---|
+| gyro | 384 | 436,746 | 39.2% |
+| acc | 384 | 436,256 | 39.1% |
+| **emg** | **32** | 142,354 | 12.8% |
+| mag | 384 | 100,005 | 9.0% |
+
+The encoder is **76% of total SynOps** and the IMU is **87% of the encoder** — so
+~66% of everything the SNN spends goes into encoding the IMU. That allocation is
+structural, not learned: `n_fields: 8` gives every IMU channel 8 units while
+`bipolar: true` gives every EMG channel 2, so the architecture amplifies the IMU
+**8×** before any training happens.
+
+Given A.5, the IMU has earned its accuracy budget. Whether it needs **eight**
+receptive fields to do so is untested.
+
+### A.7 The central tension, stated plainly
+
+**The SNN wins where the accuracy is too low to be useful, and loses where the
+accuracy is adequate.**
+
+- 5.18× at R² 0.4774 — not a usable hand
+- 1.22× at R² 0.5544
+- best accuracy available anywhere: **0.6948** (CNN ×0.25) or **0.6743**
+  (IMU-only CNN ×0.25) — and at those points the SNN is not competitive
+
+**A conventional CNN using only the IMU (0.6743) beats the full SNN (0.5544)
+using every sensor.** So the project's goal — higher accuracy at lower energy —
+is **not achieved** on this dataset with this architecture.
+
+### A.8 What has NOT been tried, and why that matters
+
+The comparison is **not yet fair to the SNN**. The CNN has been swept across 13
+widths spanning 3,094 to 1,260,818 parameters. The SNN has been run at exactly
+one size, one architecture, one encoder configuration, for the entire project.
+These knobs are untouched:
+
+| knob | current | why it matters |
+|---|---|---|
+| `rate.n_fields` | 8 | sets 87% of encoder cost. 2–3 could cut SNN energy ~3–4× with the IMU still present |
+| `delta.theta_percentile` | 90 | `encoders.yaml` ships a `sweep_percentiles` grid that has never appeared in any reported result |
+| `clock.base_rate_hz` | 1111 | §5's `downsample_common` (74 Hz, 15 ticks) was 2.51× cheaper at indistinguishable accuracy — never checked cross-session |
+| SNN capacity | 221,458 params, fixed | the CNN got a 13-point sweep; the SNN got none |
+
+`encoders.yaml` states, on the delta threshold: *"THIS KNOB SETS THE ENERGY
+RESULT — never report a single value, always report the sweep."* That instruction
+has not been followed.
+
+**Until those sweeps exist, the honest statement is "an untuned SNN lost to a
+tuned CNN," which is not the same claim as "the SNN is worse."**
+
+### A.9 Scope
+
+Subject 1 of 12. One seed for the SNN arms. Calibrated test set is A3 repetition
+2 only — **5,642 windows, one performance of each movement** — because
+repetition 1 is spent on calibration. All energy estimated, never measured on
+silicon. Whether EMG is redundant given the IMU for **amputees** (DB8 subjects 11
+and 12) is untested and could plausibly invert.
+
+---
+
+## Prior record (superseded by §A)
+
+> The accuracy figures in sections 1-10 are **within-session** scores produced
+> under the removed split (§1.1). They are kept as the record of what was
+> measured and withdrawn. §A supersedes them.
 
 **Scope: subject 1, acquisitions 1–3.** DB8 has 12 subjects; this is one.
 
@@ -458,28 +688,39 @@ accumulate-vs-MAC arithmetic rather than by gating.
 
 ## 7. Claim status
 
-**All three verdicts are provisional on the removed split (§1.1) and must be
-re-established under the held-out-acquisition protocol.** C1 and C3 rest on
-comparisons *within* one protocol — multi-rate against its controls, SNN latency
-against CNN latency — so a split change moves both sides together and they are
-unlikely to flip. C2 is the exposed one: it depends on the accuracy-matching
-gate, and the matched CNN width may differ once accuracy is remeasured
-cross-session.
+**Superseded by §A.** The verdicts below were reached under the removed split.
+§A re-establishes them cross-session; the table here records what changed.
 
-| claim | status |
-|---|---|
-| **C1** rate reconciliation | **NOT SUPPORTED.** Mechanism verified (gating is real, and exact in the reported counts), but on the accuracy-per-joule plane 74 Hz decimation matches multi-rate clocking at 2.51× less energy, and multi-rate sits on the controls' accuracy–energy line to within 0.08 seed SD. It does beat upsampling-to-1111 Hz. |
-| **C2** lower energy | **SUPPORTED: 4.4×–5.7× at matched accuracy** (45 nm, datapath-only, estimated), bracketed by CNN ×0.20 and ×0.25; ~9.96× at the lower-accuracy downsampled point. Cross-checked at fixed point (−0.047%). ~89% of it is generic accumulate-vs-MAC arithmetic. |
-| **C3** lower latency | **NOT SUPPORTED.** 200.0 ms algorithmic for both models at matched window length; ~212× slower in software simulation. Deferred to future work with silicon. |
+| claim | prior verdict | **after re-measurement (§A)** |
+|---|---|---|
+| **C1** rate reconciliation | NOT SUPPORTED | **Unchanged — NOT SUPPORTED.** §A.5 sharpens why: the SNN's efficiency comes from delta-coding EMG, not from multi-rate clocking. On EMG alone the advantage is 5.18×; adding the IMU's population code takes it to 1.22×. The mechanism that works was never the one C1 claimed. |
+| **C2** lower energy | SUPPORTED, 4.4×–5.7× | **SUPPORTED AT 1.22×** (§A.3). One matched point (CNN ×0.06), no bracket, one subject, estimated. The SNN needs **47.7× more parameters** to tie. One width lower the ratio is 0.89× and the CNN is cheaper. |
+| **C3** lower latency | NOT SUPPORTED | **Unchanged.** 200.0 ms algorithmic for both at matched window length. Needs silicon. |
+| **the project's actual goal** — higher accuracy at lower energy | — | **NOT ACHIEVED.** §A.7. A CNN using only the IMU (0.6743) beats the full SNN (0.5544) using every sensor, at 47.7× fewer parameters at matched accuracy. |
+
+**Two findings did survive, and neither is about the architecture:**
+
+1. **Protocol (§A.2).** Within-session evaluation reports ~0.85 where the same
+   weights score ~0.10 cross-session, and ~0.55–0.69 with a brief calibration.
+   Demonstrated on two architectures, so it is a property of the problem.
+2. **Sensors (§A.5).** The IMU carries the signal; EMG adds ~0.02 R² on top of
+   it. Dropping the EMG electrodes removes the component that needs skin
+   contact, gel and careful placement, at almost no accuracy cost.
+
+**The comparison is not yet fair to the SNN** (§A.8): the CNN has been swept
+across 13 widths, the SNN across none, and its encoder knobs have never been
+swept at all. "An untuned SNN lost to a tuned CNN" is the accurate statement.
 
 ---
 
 ## 8. Verification
 
-**40 tests passing** (20, + 13 in `tests/test_split_protocol.py` guarding the
-split protocol and window budget, + 7 in `tests/test_checkpoint_resume.py`
-guarding crash recovery). The §1.1 defect and the defect-17 budget truncation are
-both reproduced deliberately. Independently
+**61 tests passing** (20, + 18 in `tests/test_split_protocol.py` guarding the
+split protocol, window budget and calibration protocol, + 7 in
+`tests/test_checkpoint_resume.py` guarding crash recovery, + 16 in
+`tests/test_scripts_are_runnable.py` checking every script parses and still
+declares the flags its callers pass). The §1.1 defect and the defect-17 budget
+truncation are both reproduced deliberately. Independently
 verified this round: SynOps layer pairing;
 CUBA-LIF matches Loihi semantics; state reset between batches; normaliser and
 encoders fitted on training windows only; the 128,349 window count; and — across
@@ -511,6 +752,9 @@ updates (126,144) agree **to the digit**, as deterministic terms should.
 | 17 | **window budget was a truncated stride, so it sampled a prefix** | at the 4,000 budget every run used, the last 1,202 training windows (1.3%) were unreachable; at the 36,000 and 72,000 budgets proposed for the full run, **22.7%** |
 | 18 | **`fit()` held the best model in RAM until it returned** | a crash at hour 50 of a 65-hour run left nothing to resume from |
 | 19 | **script 03 seeded after model construction; script 07 seeds before** | the headline run and the ablation's `phase_accumulator` arm were not the same experiment (0.8221 vs 0.8196) |
+| 20 | **a patch shipped three scripts that did not parse** | all 45 tests were green; none touched `scripts/`. Found when a multi-hour run died on its first line of work. Guarded by `tests/test_scripts_are_runnable.py` |
+| 21 | **"energy should be stable" was argued from the EMG delta threshold** | EMG is 32 of 1,184 input units — the argument covered 2.7% of a pathway carrying 76% of the SynOps. The conclusion held; §A.2 replaces the reasoning with a measurement |
+| 22 | **the SNN was never capacity- or encoder-swept while the CNN was** | §A.8. Not a coding defect but a methodological one, and it biases the headline comparison |
 
 Defects 16–19 are fixed in code but **not yet in the numbers** — every figure in
 this file predates them and is stale until the pipeline is re-run. See the banner

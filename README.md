@@ -131,11 +131,36 @@ Scale beyond the prototype by editing `configs/data.yaml → scope.subjects`
 
 ## The three claims
 
+**All three were re-measured cross-session on 2026-08-21. See `RESULTS.md` §A.**
+
 | | Claim | Where it is tested | Outcome |
 |---|---|---|---|
 | **C1** | Modality-specific encoders reconcile mismatched rates | `07_ablation_rates.py` | **NOT SUPPORTED** |
-| **C2** | Lower energy than standard AI | `06_energy_latency_report.py` | **4.4×–5.7×** at matched accuracy |
+| **C2** | Lower energy than standard AI | `06_energy_latency_report.py` | **1.22×** at matched accuracy (was 4.4×–5.7× under a broken split) |
 | **C3** | Lower latency | `metrics/latency.py` | **NOT SUPPORTED** — 200 ms both |
+| — | *the goal: higher accuracy AND lower energy* | — | **NOT ACHIEVED** |
+
+The re-measurement moved C2 from 4.4×–5.7× to **1.22×**, because the CNN it had
+been "matched" against was only matched under a within-session protocol. Against
+a genuinely accuracy-matched CNN — **4,638 parameters against the SNN's
+221,458** — the SNN does 4.18× more operations, which consumes most of the 5.11×
+advantage an accumulate holds over a multiply-accumulate. A CNN using **only the
+IMU** (R² 0.6743) beats the full SNN (0.5544) using every sensor.
+
+Two findings did survive, and neither is about the architecture:
+
+- **Protocol.** Within-session evaluation reports R² ~0.85 where the same weights
+  score **~0.10** cross-session, recovering to ~0.55–0.69 after a few seconds of
+  recalibration. Shown on both architectures, so it is a property of the problem.
+- **Sensors.** The IMU carries the signal; **EMG adds ~0.02 R²** on top of it.
+  DB8's 16 IMUs sit co-located with the EMG electrodes on the muscle bellies, so
+  they read mechanical muscle activity, not just limb pose.
+
+**The comparison is not yet fair to the SNN.** The CNN has been swept across 13
+widths (3,094 → 1,260,818 parameters); the SNN has been run at exactly one size
+with one encoder configuration, and `configs/encoders.yaml`'s own instruction to
+sweep the threshold has never been followed. `RESULTS.md` §A.8 lists the
+untouched knobs.
 
 C1 was the intended novelty. The ablation (3 arms × 3 seeds) falsified it:
 decimating every stream to 74 Hz matches multi-rate clocking on accuracy at
@@ -183,13 +208,13 @@ raw → 345 MB decimated cache).
 | `00_download_db8.py` | works — direct HTTP, no login, resumable. 2.25 GB in ~7 min |
 | `01_decimate_cache.py` | works — 2 kHz → native rates, **6.5× smaller** (345 MB) |
 | `02_encode_preview.py` | works — duty cycles emg 1.000 / acc 0.131 / mag 0.063 |
-| `03_train_snn.py` | works — **test mean R² 0.822** (18 DOFs, 45 epochs, CPU) |
-| `04_train_cnn.py` | works — 8 widths; matched points at **x0.20, x0.25**, x0.35 |
+| `03_train_snn.py` | works — **0.5544** calibrated cross-session (0.822 was within-session) |
+| `04_train_cnn.py` | works — 13 widths; the only matched point is **x0.06** (4,638 params) |
 | `05_run_lava_sim.py` | **works** — fixed-point equivalence PASSES (rel diff 0.0015) |
-| `06_energy_latency_report.py` | works — **4.4x–5.7x** at matched accuracy, n=687 |
+| `06_energy_latency_report.py` | works — **1.22x** at matched accuracy cross-session (§A.3) |
 | `07_ablation_rates.py` | **run to completion**, 3 arms x 3 seeds — **C1 not supported** |
 | `08_aggregate_ablation.py` | works — per-arm mean±std, verdict, figure |
-| `tests/` | 32 passing |
+| `tests/` | **61 passing** |
 
 **All rows above pre-date the split fix** and are pending re-run under the
 held-out-acquisition protocol. Under the current split the budgets are per-split

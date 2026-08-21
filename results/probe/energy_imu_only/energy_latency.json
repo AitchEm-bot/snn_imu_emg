@@ -1,0 +1,520 @@
+{
+  "snn": {
+    "hidden_synops_per_prediction": 188641.23466855724,
+    "encoder_synops_per_prediction": 973463.8326834455,
+    "total_synops_per_prediction": 1162105.0673520027,
+    "neuron_updates_per_prediction": 40896.0,
+    "spikes_per_prediction": 2661.736263736264,
+    "energy_pj_per_prediction_45nm": 1082700.9606168023,
+    "energy_pj_per_prediction_loihi1": 30738255.589507267,
+    "mean_r2_active_dofs": 0.4884695912609122,
+    "n_predictions_counted": 5642,
+    "sparsity_per_layer": {
+      "branch.acc.L0": 0.15529264429952694,
+      "branch.acc.L1": 0.2811038898531946,
+      "branch.gyro.L0": 0.18195087031989146,
+      "branch.gyro.L1": 0.02768873229106822,
+      "branch.mag.L0": 0.30525265704917204,
+      "branch.mag.L1": 0.33021075986225756,
+      "fusion.L0": 0.014616006110461755
+    },
+    "duty_cycle": {
+      "acc": 0.13063063063063063,
+      "gyro": 0.13063063063063063,
+      "mag": 0.06306306306306306
+    },
+    "max_windows_used": 4000,
+    "n_batches_counted": 353,
+    "batch_size": 16,
+    "n_test_windows_available": 5642,
+    "counted_whole_test_set": true,
+    "energy_sample_note": "SynOps and therefore energy are counted over n_predictions=5642 test windows -- the ENTIRE test split. The encoder term is data-dependent (a spike count), so n matters; quote it wherever the energy number appears."
+  },
+  "cnn": {
+    "0.06": {
+      "macs_per_prediction": 353110.0,
+      "width_multiplier": 0.06,
+      "n_parameters": 4318,
+      "best_val_r2": 0.5898579663019033,
+      "test": {
+        "mean_r2": -0.274599926942811,
+        "mean_r2_active_dofs": 0.45183055830091107,
+        "n_active_dofs": 18,
+        "n_dofs": 18,
+        "r2_per_dof": [
+          0.5584956366209293,
+          -0.5211217572642537,
+          -0.542175577313246,
+          0.12871108727163216,
+          0.4215921093863061,
+          0.12737456665346825,
+          0.4257542762072578,
+          0.037835071451091884,
+          -0.07701283060898079,
+          0.25022017971322397,
+          -0.0024640140777800745,
+          -0.00020157736477899313,
+          0.08743813626439034,
+          -0.09125228225998505,
+          -0.0815997721783066,
+          0.07841168301070023,
+          -0.20824699617645104,
+          -5.534556624305815
+        ],
+        "worst_dof_r2": -5.534556624305815,
+        "best_dof_r2": 0.5584956366209293,
+        "rmse_mean": 0.8972571003997033,
+        "mae_mean": 0.5472289572624701,
+        "target_variance_per_dof": [
+          0.841481628386455,
+          0.8129432365085476,
+          0.7261837245889029,
+          0.851340976718778,
+          0.7581246808658397,
+          0.90093768116562,
+          0.8138893000231221,
+          0.9210734677540507,
+          0.9538776497228396,
+          0.8070835388689725,
+          0.8694465220109155,
+          0.7123038088894553,
+          0.8144780803819006,
+          0.9407671925475471,
+          0.8445669438498484,
+          0.7386132515732503,
+          0.5943933332867143,
+          0.24408431250259852
+        ],
+        "loss": 0.8294190229569081
+      },
+      "input_channels": 144,
+      "input_samples": 226
+    },
+    "0.12": {
+      "macs_per_prediction": 753138.0,
+      "width_multiplier": 0.12,
+      "n_parameters": 10524,
+      "best_val_r2": 0.7560455397476958,
+      "test": {
+        "mean_r2": -0.05955343633272942,
+        "mean_r2_active_dofs": 0.6008048945733946,
+        "n_active_dofs": 18,
+        "n_dofs": 18,
+        "r2_per_dof": [
+          0.26688518805715056,
+          -0.323015450082462,
+          0.1458049094100875,
+          0.3159618544696904,
+          0.03536962893024009,
+          -0.0007213573786715166,
+          0.029708455775123266,
+          -0.08662596021524482,
+          0.05580561813002294,
+          -0.012348359011936205,
+          0.008003254462450426,
+          -0.033399489685074,
+          0.07634400919724305,
+          0.03072991464157082,
+          -0.2700596700774063,
+          0.1681061466830236,
+          -0.36349033092276706,
+          -1.1150202163721703
+        ],
+        "worst_dof_r2": -1.1150202163721703,
+        "best_dof_r2": 0.3159618544696904,
+        "rmse_mean": 0.8870644404420305,
+        "mae_mean": 0.5597068406966222,
+        "target_variance_per_dof": [
+          0.841481628386455,
+          0.8129432365085476,
+          0.7261837245889029,
+          0.851340976718778,
+          0.7581246808658397,
+          0.90093768116562,
+          0.8138893000231221,
+          0.9210734677540507,
+          0.9538776497228396,
+          0.8070835388689725,
+          0.8694465220109155,
+          0.7123038088894553,
+          0.8144780803819006,
+          0.9407671925475471,
+          0.8445669438498484,
+          0.7386132515732503,
+          0.5943933332867143,
+          0.24408431250259852
+        ],
+        "loss": 0.7940120691802479
+      },
+      "input_channels": 144,
+      "input_samples": 226
+    },
+    "0.25": {
+      "macs_per_prediction": 1750912.0,
+      "width_multiplier": 0.25,
+      "n_parameters": 30898,
+      "best_val_r2": 0.8535779224418385,
+      "test": {
+        "mean_r2": -0.03377046893838672,
+        "mean_r2_active_dofs": 0.6742887707740753,
+        "n_active_dofs": 18,
+        "n_dofs": 18,
+        "r2_per_dof": [
+          0.28965792592514783,
+          0.07098493777234982,
+          0.188203836284341,
+          0.2025628068322609,
+          0.16630326159363873,
+          -0.05028610080613416,
+          0.21438990529428292,
+          -0.028412644369047113,
+          0.0011201768029854842,
+          0.1186109108505019,
+          0.15483493700384676,
+          -0.11132720872831747,
+          0.07061896305024618,
+          0.12780626866354483,
+          -0.06425817901342379,
+          -0.032301707943911406,
+          0.07766861918138968,
+          -2.004045149284663
+        ],
+        "worst_dof_r2": -2.004045149284663,
+        "best_dof_r2": 0.28965792592514783,
+        "rmse_mean": 0.8630504325792194,
+        "mae_mean": 0.5350757640918701,
+        "target_variance_per_dof": [
+          0.841481628386455,
+          0.8129432365085476,
+          0.7261837245889029,
+          0.851340976718778,
+          0.7581246808658397,
+          0.90093768116562,
+          0.8138893000231221,
+          0.9210734677540507,
+          0.9538776497228396,
+          0.8070835388689725,
+          0.8694465220109155,
+          0.7123038088894553,
+          0.8144780803819006,
+          0.9407671925475471,
+          0.8445669438498484,
+          0.7386132515732503,
+          0.5943933332867143,
+          0.24408431250259852
+        ],
+        "loss": 0.7491935368465341
+      },
+      "input_channels": 144,
+      "input_samples": 226
+    },
+    "0.5": {
+      "macs_per_prediction": 4397824.0,
+      "width_multiplier": 0.5,
+      "n_parameters": 97618,
+      "best_val_r2": 0.8671998752385247,
+      "test": {
+        "mean_r2": 0.1184476230551778,
+        "mean_r2_active_dofs": 0.6767328428238039,
+        "n_active_dofs": 18,
+        "n_dofs": 18,
+        "r2_per_dof": [
+          0.46361537783684714,
+          0.13090128731163397,
+          0.2715829832780591,
+          0.4009924768725611,
+          0.23779733419798155,
+          0.12113214411640538,
+          0.34742569672452395,
+          0.1262170934686594,
+          0.09467799322266202,
+          0.21894485726989177,
+          0.26275029209112943,
+          -0.01178781599460299,
+          0.19359245553616322,
+          0.3653086070206625,
+          0.07518383878850587,
+          0.3074036554647914,
+          0.44566538663430055,
+          -1.9193464488469751
+        ],
+        "worst_dof_r2": -1.9193464488469751,
+        "best_dof_r2": 0.46361537783684714,
+        "rmse_mean": 0.7890457064043543,
+        "mae_mean": 0.4797912609086572,
+        "target_variance_per_dof": [
+          0.841481628386455,
+          0.8129432365085476,
+          0.7261837245889029,
+          0.851340976718778,
+          0.7581246808658397,
+          0.90093768116562,
+          0.8138893000231221,
+          0.9210734677540507,
+          0.9538776497228396,
+          0.8070835388689725,
+          0.8694465220109155,
+          0.7123038088894553,
+          0.8144780803819006,
+          0.9407671925475471,
+          0.8445669438498484,
+          0.7386132515732503,
+          0.5943933332867143,
+          0.24408431250259852
+        ],
+        "loss": 0.6297743889336712
+      },
+      "input_channels": 144,
+      "input_samples": 226
+    },
+    "1": {
+      "macs_per_prediction": 12379648.0,
+      "width_multiplier": 1.0,
+      "n_parameters": 338578,
+      "best_val_r2": 0.8857425093946615,
+      "test": {
+        "mean_r2": 0.06435073590181223,
+        "mean_r2_active_dofs": 0.6694394669919412,
+        "n_active_dofs": 18,
+        "n_dofs": 18,
+        "r2_per_dof": [
+          0.4324264297862612,
+          -0.017142211219014714,
+          0.12107093903412758,
+          0.34481620630770127,
+          0.1953622819730707,
+          0.0348842573253173,
+          0.21759899238127423,
+          0.06998833506717816,
+          0.043789616128832254,
+          0.1558336872281767,
+          0.2493070928303146,
+          0.01310175427761473,
+          0.16830554568291767,
+          0.3077091822603798,
+          -0.08527292277868104,
+          0.19467136642562188,
+          0.47057314579500975,
+          -1.758710452273482
+        ],
+        "worst_dof_r2": -1.758710452273482,
+        "best_dof_r2": 0.47057314579500975,
+        "rmse_mean": 0.8194582920066353,
+        "mae_mean": 0.5153564338048022,
+        "target_variance_per_dof": [
+          0.841481628386455,
+          0.8129432365085476,
+          0.7261837245889029,
+          0.851340976718778,
+          0.7581246808658397,
+          0.90093768116562,
+          0.8138893000231221,
+          0.9210734677540507,
+          0.9538776497228396,
+          0.8070835388689725,
+          0.8694465220109155,
+          0.7123038088894553,
+          0.8144780803819006,
+          0.9407671925475471,
+          0.8445669438498484,
+          0.7386132515732503,
+          0.5943933332867143,
+          0.24408431250259852
+        ],
+        "loss": 0.6801823967716832
+      },
+      "input_channels": 144,
+      "input_samples": 226
+    }
+  },
+  "constants": {
+    "comparison_basis": "45nm CMOS for BOTH models",
+    "cmos_45nm": {
+      "label": "45nm CMOS (Horowitz 2014)",
+      "e_mac_pj": 4.6,
+      "e_ac_pj": 0.9,
+      "e_neuron_update_pj": 0.9
+    },
+    "loihi1": {
+      "label": "Intel Loihi (Davies 2018)",
+      "e_mac_pj": NaN,
+      "e_ac_pj": 23.6,
+      "e_neuron_update_pj": 81.0
+    }
+  },
+  "latency": {
+    "algorithmic_ms": 200.0,
+    "window_ms": 200.0,
+    "n_ticks": 222,
+    "tick_ms": 0.9000900090009001,
+    "note": "ticks span the window; they are NOT added to it",
+    "wall_clock_ms_per_sample": 11.665399997582426,
+    "wall_clock_caveat": "simulation wall clock, NOT hardware latency",
+    "comparison": {
+      "measurement_protocol": {
+        "device": "cpu",
+        "batch_size": 16,
+        "batches_per_model": 8,
+        "warmup_batches_discarded": 2,
+        "timed_batches": 6,
+        "same_process_back_to_back": true,
+        "statistic": "median ms/sample, plus p90",
+        "label": "software wall-clock on CPU, not hardware latency"
+      },
+      "snn": {
+        "algorithmic_ms": 200.0,
+        "algorithmic_basis": "222 ticks x 0.900 ms span the 200 ms window; the network integrates each sample as it arrives, so the ticks are NOT added to the window",
+        "wall_clock_ms_per_sample_median": 11.665399997582426,
+        "wall_clock_p90_ms": 12.836115623940714,
+        "n_samples_timed": 96
+      },
+      "cnn": {
+        "algorithmic_ms": 203.42034203420343,
+        "algorithmic_basis": "the CNN must BUFFER the whole 200 ms window (226 samples at 1111 Hz on the resample_common view) before its single forward pass",
+        "per_width": {
+          "0.06": {
+            "wall_clock_ms_per_sample_median": 0.11487812662380747,
+            "wall_clock_p90_ms": 0.13756874977843836,
+            "n_samples_timed": 96
+          },
+          "0.12": {
+            "wall_clock_ms_per_sample_median": 0.1335874985670671,
+            "wall_clock_p90_ms": 0.15727812206023373,
+            "n_samples_timed": 96
+          },
+          "0.25": {
+            "wall_clock_ms_per_sample_median": 0.13287499677971937,
+            "wall_clock_p90_ms": 0.14154687960399315,
+            "n_samples_timed": 96
+          },
+          "0.5": {
+            "wall_clock_ms_per_sample_median": 0.20158437837380916,
+            "wall_clock_p90_ms": 0.20932812913088128,
+            "n_samples_timed": 96
+          },
+          "1": {
+            "wall_clock_ms_per_sample_median": 0.2953312505269423,
+            "wall_clock_p90_ms": 0.3174593766743783,
+            "n_samples_timed": 96
+          }
+        }
+      },
+      "algorithmic_verdict_c3": "NOT SUPPORTED at matched window length. Both models wait the same 200 ms of signal before a prediction exists: the SNN's 222 ticks SPAN the window rather than following it, and the CNN buffers the same window for one forward pass. The algorithmic latencies are equal, so there is no SNN latency advantage on this axis. No asymmetry was found in the code: the readout averages the LAST average_last ticks of the window (src/sie/models/readout.py:40-44), so the SNN has no valid earlier readout in the reported path, and the CNN's resample_common view is computed on the already-buffered window (src/sie/pipeline.py:163-171), so it needs no buffer the SNN does not. A shorter-window SNN would be a different experiment with a different R2 and has not been run.",
+      "wall_clock_caveat": "Software wall-clock on CPU, NOT hardware latency, and NOT a neuromorphic figure: the SNN number times a Python/PyTorch simulation of Loihi semantics, which is faithful, not fast. It is never added to the algorithmic figure. The machine was also under concurrent load during measurement (see machine_load); both models were timed under that same load, back to back, so the comparison is like-for-like, but the absolute numbers need a quiet-machine re-run before they go in a paper."
+    }
+  },
+  "lava_simulation": {
+    "available": false,
+    "interpreter": "3.11",
+    "required": ">=3.10,<3.11",
+    "impact": "SynOps are counted from the PyTorch CUBA model instead. Those counts are float32 and will differ slightly from fixed-point hardware; the energy figures are labelled as estimates either way."
+  },
+  "machine_load": {
+    "logical_cpus": 16,
+    "note": ""
+  },
+  "estimate_disclaimer": "Energy is ESTIMATED from published per-operation figures, not measured on hardware.",
+  "split_protocol": {
+    "kind": "held-out acquisition, recalibrated on a held-out slice of it",
+    "test_acquisitions": [
+      3
+    ],
+    "val_repetitions": [
+      9,
+      10
+    ],
+    "calibration_repetitions": [
+      1
+    ],
+    "n_windows_available": {
+      "train": 93181,
+      "val": 21951,
+      "test": 5642,
+      "calibration": 7576
+    },
+    "n_windows_used": {
+      "train": 4000,
+      "val": 500,
+      "test": 5642,
+      "calibration": 7576
+    },
+    "budgets": {
+      "train": 4000,
+      "val": 500,
+      "test": null
+    }
+  },
+  "split_protocol_mismatches": [],
+  "accuracies_comparable": true,
+  "fairness_gate": {
+    "max_r2_gap": 0.02,
+    "match_on": "mean_r2",
+    "snn_r2_source": "results/snn_training.json -> test.mean_r2_active_dofs",
+    "cnn_r2_source": "results/cnn_training.json -> <width>.test.mean_r2_active_dofs",
+    "r2_measured_over": "the full test split, at training time",
+    "r2_depends_on_energy_sample": false,
+    "note": "The gate compares accuracies that were measured over the whole test set when each model was trained. Changing --batches changes only how many predictions the SynOps/energy are counted over; it cannot move either R2 and therefore cannot change which comparisons pass the gate. What changes is the energy per prediction, hence the ratio at an already-matched point."
+  },
+  "comparisons": [
+    {
+      "cnn_width": "0.06",
+      "snn_r2": 0.4884695912609122,
+      "cnn_r2": 0.45183055830091107,
+      "r2_gap": 0.03663903296000115,
+      "snn_energy_pj_45nm": 1082700.9606168023,
+      "cnn_energy_pj_45nm": 1624305.9999999998,
+      "fair": false,
+      "energy_ratio_cnn_over_snn": null,
+      "why_withheld": "R2 gap 0.037 exceeds the 0.02 fairness limit. An energy ratio between models of different accuracy measures the accuracy difference, not the architecture.",
+      "ratio_if_accuracy_were_matched": 1.5002351148507813
+    },
+    {
+      "cnn_width": "0.12",
+      "snn_r2": 0.4884695912609122,
+      "cnn_r2": 0.6008048945733946,
+      "r2_gap": 0.11233530331248237,
+      "snn_energy_pj_45nm": 1082700.9606168023,
+      "cnn_energy_pj_45nm": 3464434.8,
+      "fair": false,
+      "energy_ratio_cnn_over_snn": null,
+      "why_withheld": "R2 gap 0.112 exceeds the 0.02 fairness limit. An energy ratio between models of different accuracy measures the accuracy difference, not the architecture.",
+      "ratio_if_accuracy_were_matched": 3.199807634812064
+    },
+    {
+      "cnn_width": "0.25",
+      "snn_r2": 0.4884695912609122,
+      "cnn_r2": 0.6742887707740753,
+      "r2_gap": 0.18581917951316312,
+      "snn_energy_pj_45nm": 1082700.9606168023,
+      "cnn_energy_pj_45nm": 8054195.199999999,
+      "fair": false,
+      "energy_ratio_cnn_over_snn": null,
+      "why_withheld": "R2 gap 0.186 exceeds the 0.02 fairness limit. An energy ratio between models of different accuracy measures the accuracy difference, not the architecture.",
+      "ratio_if_accuracy_were_matched": 7.438984071291132
+    },
+    {
+      "cnn_width": "0.5",
+      "snn_r2": 0.4884695912609122,
+      "cnn_r2": 0.6767328428238039,
+      "r2_gap": 0.18826325156289164,
+      "snn_energy_pj_45nm": 1082700.9606168023,
+      "cnn_energy_pj_45nm": 20229990.4,
+      "fair": false,
+      "energy_ratio_cnn_over_snn": null,
+      "why_withheld": "R2 gap 0.188 exceeds the 0.02 fairness limit. An energy ratio between models of different accuracy measures the accuracy difference, not the architecture.",
+      "ratio_if_accuracy_were_matched": 18.684744112977608
+    },
+    {
+      "cnn_width": "1",
+      "snn_r2": 0.4884695912609122,
+      "cnn_r2": 0.6694394669919412,
+      "r2_gap": 0.18096987573102902,
+      "snn_energy_pj_45nm": 1082700.9606168023,
+      "cnn_energy_pj_45nm": 56946380.8,
+      "fair": false,
+      "energy_ratio_cnn_over_snn": null,
+      "why_withheld": "R2 gap 0.181 exceeds the 0.02 fairness limit. An energy ratio between models of different accuracy measures the accuracy difference, not the architecture.",
+      "ratio_if_accuracy_were_matched": 52.596592107536594
+    }
+  ]
+}
