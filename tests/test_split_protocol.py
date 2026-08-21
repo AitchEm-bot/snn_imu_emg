@@ -295,3 +295,86 @@ def test_no_test_window_shares_a_session_with_training(recordings, data_cfg, enc
     train_sessions = {w.acquisition for w in prepared["splits"]["train"]}
     test_sessions = {w.acquisition for w in prepared["splits"]["test"]}
     assert not (train_sessions & test_sessions)
+
+
+# --------------------------------------------------------------------------
+# Test-time recalibration
+# --------------------------------------------------------------------------
+
+def test_calibration_is_off_by_default(recordings, data_cfg, encoder_cfg):
+    """The strict protocol stays the default. Recalibration changes what the
+    reported accuracy means -- on S1 it moves test R2 from ~0.08 to ~0.66 -- so it
+    must be switched on deliberately and never drift in as a default."""
+    prepared = pipeline._prepare_from(recordings, data_cfg, encoder_cfg, stride_ms=100)
+
+    assert prepared["splits"]["calibration"] == []
+    assert prepared["normaliser_calibration"] is None
+    assert prepared["split_protocol"]["calibration_repetitions"] == []
+    assert "no recalibration" in prepared["split_protocol"]["kind"]
+
+
+def test_calibration_comes_out_of_the_test_session_and_out_of_the_test_set(
+        recordings, data_cfg, encoder_cfg):
+    """Both halves matter. Calibrating on the test session is the point; scoring
+    on the windows you calibrated with is leakage."""
+    strict = pipeline._prepare_from(recordings, data_cfg, encoder_cfg, stride_ms=100)
+    data_cfg["splits"]["calibration_repetitions"] = [1]
+    cal = pipeline._prepare_from(recordings, data_cfg, encoder_cfg, stride_ms=100)
+
+    calibration, test = cal["splits"]["calibration"], cal["splits"]["test"]
+    assert calibration, "acquisition 3 repetition 1 must yield calibration windows"
+
+    # Drawn from the held-out session, not from training.
+    assert {w.acquisition for w in calibration} == {3}
+    assert {w.repetition for w in calibration} == {1}
+    # And scored on what is left of it.
+    assert {w.acquisition for w in test} == {3}
+    assert 1 not in {w.repetition for w in test}
+    assert len(calibration) + len(test) == len(strict["splits"]["test"])
+
+    # Training is untouched -- only the deployment side is recalibrated.
+    assert len(cal["splits"]["train"]) == len(strict["splits"]["train"])
+    assert cal["splits"]["calibration"] is not cal["splits"]["test"]
+
+
+def test_test_is_centred_on_the_calibration_slice_not_on_training(
+        recordings, data_cfg, encoder_cfg):
+    """The property the whole protocol exists for. Under the strict protocol the
+    held-out session arrives off-centre; recalibrated, it arrives centred -- and
+    the statistics used are the calibration slice's, never the test windows' own.
+    """
+    strict = pipeline._prepare_from(recordings, data_cfg, encoder_cfg, stride_ms=100)
+    data_cfg["splits"]["calibration_repetitions"] = [1]
+    cal = pipeline._prepare_from(recordings, data_cfg, encoder_cfg, stride_ms=100)
+
+    assert cal["normaliser_calibration"] is not None
+    assert cal["normaliser_calibration"] is not cal["normaliser"]
+
+    def centre(prepared, split="test"):
+        stacked = np.concatenate([w.inputs["acc"] for w in prepared["splits"][split]])
+        return float(np.abs(stacked.mean()))
+
+    # Synthetic acquisitions are offset by construction, so strict leaves the test
+    # session visibly off-centre and recalibration pulls it back towards zero.
+    assert centre(cal) < centre(strict), (
+        "recalibration must reduce the offset the held-out session arrives with")
+
+
+def test_calibration_repetition_that_does_not_exist_is_an_error(
+        recordings, data_cfg, encoder_cfg):
+    """A3 holds repetitions 1 and 2. Asking for 7 must fail loudly rather than
+    silently falling back to the strict protocol under a calibrated label."""
+    data_cfg["splits"]["calibration_repetitions"] = [7]
+    with pytest.raises(ValueError, match="calibration_repetitions"):
+        pipeline._prepare_from(recordings, data_cfg, encoder_cfg, stride_ms=100)
+
+
+def test_protocol_records_which_variant_produced_the_numbers(
+        recordings, data_cfg, encoder_cfg):
+    data_cfg["splits"]["calibration_repetitions"] = [1]
+    protocol = pipeline._prepare_from(recordings, data_cfg, encoder_cfg,
+                                      stride_ms=100)["split_protocol"]
+
+    assert protocol["calibration_repetitions"] == [1]
+    assert "recalibrated" in protocol["kind"]
+    assert protocol["n_windows_used"]["calibration"] > 0

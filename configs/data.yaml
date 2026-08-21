@@ -94,5 +94,25 @@ splits:
   #
   # val  = these repetitions of the remaining acquisitions (A1, A2).
   val_repetitions: [9, 10]
+
+  # READ BY src/sie/pipeline.py::resolve_split_protocol. OPTIONAL, and it changes
+  # what the reported accuracy MEANS, so it is off by default and must be turned
+  # on deliberately.
+  #
+  # Empty  -> STRICT: the held-out session is normalised with A1+A2's statistics.
+  #           The model must absorb the doff/don shift unaided. Measured on S1:
+  #           test R2 collapses to ~0.08 mean / ~0.28 median from ~0.85
+  #           within-session, for BOTH the SNN and the CNN.
+  # [1]    -> CALIBRATED: repetition 1 of the test acquisition is spent re-fitting
+  #           the normaliser and is EXCLUDED from the test set; repetition 2 is
+  #           scored through it. This models what a real device does when it is
+  #           put on. Recovers most of the loss (diagnostic: ~0.66 mean / ~0.74
+  #           median), because the shift is first-order -- per-channel offset and
+  #           scale, not a change in the signal-to-angle mapping.
+  #
+  # Report BOTH. The gap between them is the cost of donning the band, and it is
+  # a finding rather than an inconvenience. Overridable per run with
+  # --calibration-repetitions on scripts 03/04/07.
+  calibration_repetitions: []
   # No seed: the split is deterministic. Nothing here is drawn at random, and a
   # seed would imply otherwise. Training seeds live in snn.yaml / --seed.

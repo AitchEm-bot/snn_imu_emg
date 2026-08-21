@@ -62,6 +62,11 @@ def main() -> int:
                          "single-threaded CPU processes in parallel, not cuda.")
     ap.add_argument("--no-resume", action="store_true",
                     help="ignore any existing checkpoint and start from scratch")
+    ap.add_argument("--calibration-repetitions", type=int, nargs="*", default=None,
+                    help="overrides configs/data.yaml -> splits.calibration_repetitions. "
+                         "Repetitions of the test acquisition spent re-fitting the "
+                         "normaliser and excluded from test. Pass with no values for "
+                         "the strict (uncalibrated) protocol.")
     ap.add_argument("--out", type=Path, default=ROOT / "results" / "ablation_rates.json")
     args = ap.parse_args()
 
@@ -69,6 +74,8 @@ def main() -> int:
     log = logging.getLogger("ablation")
 
     data_cfg = yaml.safe_load(args.data_config.read_text(encoding="utf-8"))
+    if args.calibration_repetitions is not None:
+        data_cfg.setdefault("splits", {})["calibration_repetitions"] = \n            list(args.calibration_repetitions)
     encoder_cfg = yaml.safe_load(args.encoder_config.read_text(encoding="utf-8"))
     snn_cfg = yaml.safe_load(args.snn_config.read_text(encoding="utf-8"))
     snn_cfg["train"]["epochs"] = args.epochs

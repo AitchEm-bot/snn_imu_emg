@@ -33,3 +33,7 @@ __pycache__/
 Thumbs.db
 .vscode/
 .idea/
+
+# Probe runs: keep the JSON findings, not the 62 MB of checkpoints behind them.
+# The checkpoints stay on disk -- scripts/09 re-scores them without retraining.
+results/probe/*/models/

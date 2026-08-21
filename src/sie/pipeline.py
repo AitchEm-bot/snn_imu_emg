@@ -220,6 +220,12 @@ def resolve_split_protocol(data_cfg) -> dict:
     protocol = {
         "test_acquisitions": tuple(int(a) for a in test_acquisition),
         "val_repetitions": tuple(int(r) for r in splits_cfg["val_repetitions"]),
+        # OPTIONAL. Repetitions of the test acquisition reserved for re-fitting the
+        # normaliser at test time, and excluded from the test set. Absent or empty
+        # means the strict protocol: the model sees the held-out session through
+        # A1+A2's statistics and must absorb the sensor shift unaided.
+        "calibration_repetitions": tuple(
+            int(r) for r in (splits_cfg.get("calibration_repetitions") or ())),
     }
 
     available = {int(a) for a in scope.get("acquisitions", [])}
@@ -246,6 +252,22 @@ def _prepare_from(recordings, data_cfg, encoder_cfg, *, length_ms=200, stride_ms
     train, test = split_by_acquisition(windows, protocol["test_acquisitions"])
     train, val = split_by_repetition(train, protocol["val_repetitions"])
 
+    # Calibration comes out of the TEST session, and out of the test set. A real
+    # device is calibrated when it is put on; the honest way to model that is to
+    # spend some of the held-out session on it and score on what is left. Taking
+    # the statistics from the whole of A3 and then scoring on the whole of A3
+    # would be leakage.
+    calibration = []
+    if protocol["calibration_repetitions"]:
+        test, calibration = split_by_repetition(
+            test, protocol["calibration_repetitions"])
+        if not calibration:
+            raise ValueError(
+                f"splits.calibration_repetitions={list(protocol['calibration_repetitions'])} "
+                f"matches no window of acquisition(s) "
+                f"{list(protocol['test_acquisitions'])}. Available repetitions "
+                f"there: {sorted({w.repetition for w in test})}.")
+
     if not train or not val or not test:
         raise ValueError(
             f"empty split (train {len(train)}, val {len(val)}, test {len(test)}) under "
@@ -257,7 +279,8 @@ def _prepare_from(recordings, data_cfg, encoder_cfg, *, length_ms=200, stride_ms
     # Budgets are per split. Applied to the pooled list before splitting -- as it
     # used to be -- the test set's size is decided by how large the held-out
     # session happens to be relative to the corpus, not by anything intentional.
-    sizes_full = {k: len(v) for k, v in (("train", train), ("val", val), ("test", test))}
+    sizes_full = {k: len(v) for k, v in (("train", train), ("val", val),
+                                        ("test", test), ("calibration", calibration))}
     train = subsample(train, max_windows)
     val = subsample(val, max_val_windows)
     test = subsample(test, max_test_windows)
@@ -269,17 +292,29 @@ def _prepare_from(recordings, data_cfg, encoder_cfg, *, length_ms=200, stride_ms
              len(test), sizes_full["test"])
 
     stats = None
+    calibration_stats = None
     if normalise:
         stats = fit_normaliser(train)          # TRAIN ONLY
-        for subset in (train, val, test):
+        for subset in (train, val):
             apply_normaliser(subset, stats)
+        if calibration:
+            # The test session is centred on ITS OWN calibration slice, never on
+            # the test windows themselves. Train and val keep the training
+            # statistics -- only the deployment side is recalibrated, which is
+            # what putting the band on actually does.
+            calibration_stats = fit_normaliser(calibration)
+            apply_normaliser(calibration, calibration_stats)
+            apply_normaliser(test, calibration_stats)
+        else:
+            apply_normaliser(test, stats)
 
     encoders = build_encoders(train, encoder_cfg, data_cfg, input_modalities)
     clock, grid = build_clock(data_cfg, encoder_cfg, input_modalities, length_ms)
     log.info("tick grid:\n%s", grid.summary())
 
     return {
-        "splits": {"train": train, "val": val, "test": test},
+        "splits": {"train": train, "val": val, "test": test,
+                   "calibration": calibration},
         "encoders": encoders,
         "clock": clock,
         "grid": grid,
@@ -289,13 +324,18 @@ def _prepare_from(recordings, data_cfg, encoder_cfg, *, length_ms=200, stride_ms
         # Travels with the data so every results file can record which protocol
         # produced it. Numbers from different protocols are not comparable and
         # must never be silently tabulated together.
+        "normaliser_calibration": calibration_stats,
         "split_protocol": {
-            "kind": "held-out acquisition (cross-session)",
+            "kind": ("held-out acquisition, recalibrated on a held-out slice of it"
+                     if calibration else
+                     "held-out acquisition (cross-session), no recalibration"),
             "test_acquisitions": list(protocol["test_acquisitions"]),
             "val_repetitions": list(protocol["val_repetitions"]),
+            "calibration_repetitions": list(protocol["calibration_repetitions"]),
             "n_windows_available": sizes_full,
             "n_windows_used": {k: len(v) for k, v in
-                               (("train", train), ("val", val), ("test", test))},
+                               (("train", train), ("val", val), ("test", test),
+                                ("calibration", calibration))},
             "budgets": {"train": max_windows, "val": max_val_windows,
                         "test": max_test_windows},
         },
@@ -311,6 +351,11 @@ def make_loaders(prepared, batch_size=32, mode="snn", target_rate_hz=1111, num_w
 
     loaders = {}
     for split, windows in prepared["splits"].items():
+        # "calibration" is empty under the strict protocol, and an empty DataLoader
+        # is a trap downstream: run_epoch would concatenate nothing and hand
+        # regression_report a zero-row array.
+        if not windows:
+            continue
         loaders[split] = DataLoader(
             factory(windows), batch_size=batch_size, shuffle=(split == "train"),
             collate_fn=multirate_collate if mode == "snn" else None,
