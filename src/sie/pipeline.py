@@ -16,6 +16,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from .data import cache
+from .data.decimate import DecimatedRecording
 from .data.dataset import MultiRateDb8Dataset, multirate_collate
 from .data.windows import (
     apply_normaliser,
@@ -45,6 +46,38 @@ def load_recordings(cache_dir, subjects, acquisitions):
     if not recordings:
         raise FileNotFoundError(f"no cached recordings in {cache_dir}")
     return recordings
+
+
+def select_channels(recordings, data_cfg):
+    """Keep only the columns each modality's ``channels`` list names.
+
+    For the sensor-count ablation: DB8's IMU is 16 sensors x 3 axes per modality,
+    so "use sensors 0, 4, 8, 12" is columns [0,1,2, 12,13,14, 24,25,26, 36,37,38]
+    of acc, gyro and mag alike. Absent or null means every column, which is what
+    every existing result used. Returns NEW recordings; the cache is untouched.
+    """
+    modalities = data_cfg.get("modalities", {})
+    wanted = {m: spec["channels"] for m, spec in modalities.items()
+              if spec.get("channels") is not None}
+    if not wanted:
+        return recordings
+    out = []
+    for rec in recordings:
+        arrays = dict(rec.arrays)
+        for m, cols in wanted.items():
+            if m not in arrays:
+                continue
+            cols = [int(c) for c in cols]
+            n = arrays[m].shape[1]
+            bad = [c for c in cols if c < 0 or c >= n]
+            if bad:
+                raise ValueError(f"modality {m!r}: channels {bad} out of range for "
+                                 f"{n} columns")
+            arrays[m] = np.ascontiguousarray(arrays[m][:, cols])
+        out.append(DecimatedRecording(subject=rec.subject, acquisition=rec.acquisition,
+                                      arrays=arrays, rates_hz=rec.rates_hz,
+                                      duration_s=rec.duration_s))
+    return out
 
 
 def build_windows(recordings, data_cfg, *, length_ms=200, stride_ms=20):
@@ -242,6 +275,7 @@ def resolve_split_protocol(data_cfg) -> dict:
 def _prepare_from(recordings, data_cfg, encoder_cfg, *, length_ms=200, stride_ms=20,
                   max_windows=None, max_val_windows=None, max_test_windows=None,
                   normalise=True):
+    recordings = select_channels(recordings, data_cfg)
     windows, input_modalities, target_key = build_windows(
         recordings, data_cfg, length_ms=length_ms, stride_ms=stride_ms)
 
@@ -294,7 +328,19 @@ def _prepare_from(recordings, data_cfg, encoder_cfg, *, length_ms=200, stride_ms
 
     stats = None
     calibration_stats = None
-    per_subject = bool(data_cfg.get("normalisation", {}).get("per_subject", False))
+    norm_cfg = data_cfg.get("normalisation", {})
+    per_subject = bool(norm_cfg.get("per_subject", False))
+    # Under the calibrated protocol the INPUTS are re-centred on the calibration
+    # slice -- a device can do that from sensor data alone. Re-centring the
+    # TARGETS too means using glove labels from the test session, which a
+    # prosthesis does not have; but the glove is also re-donned between sessions,
+    # so some of that label offset is artefact. Both readings are defensible,
+    # which is exactly why the choice is a flag that is recorded, not a default
+    # that is assumed. True reproduces every calibrated number reported so far.
+    calibrate_targets = bool(norm_cfg.get("calibrate_targets", True))
+
+    def _targets_only(st):
+        return {k: v for k, v in st.items() if k.startswith("__")}
     if normalise and per_subject:
         # Cross-subject training. One normaliser per person, so nobody's EMG is
         # expressed in somebody else's units. Identical to the pooled path when
@@ -304,8 +350,14 @@ def _prepare_from(recordings, data_cfg, encoder_cfg, *, length_ms=200, stride_ms
             apply_normaliser_per_subject(subset, stats)
         if calibration:
             calibration_stats = fit_normaliser_per_subject(calibration)
-            apply_normaliser_per_subject(calibration, calibration_stats)
-            apply_normaliser_per_subject(test, calibration_stats)
+            apply_normaliser_per_subject(calibration, calibration_stats,
+                                         normalise_target=calibrate_targets)
+            apply_normaliser_per_subject(test, calibration_stats,
+                                         normalise_target=calibrate_targets)
+            if not calibrate_targets:
+                tgt = {s_: _targets_only(v) for s_, v in stats.items()}
+                apply_normaliser_per_subject(calibration, tgt)
+                apply_normaliser_per_subject(test, tgt)
         else:
             apply_normaliser_per_subject(test, stats)
     elif normalise:
@@ -318,8 +370,15 @@ def _prepare_from(recordings, data_cfg, encoder_cfg, *, length_ms=200, stride_ms
             # statistics -- only the deployment side is recalibrated, which is
             # what putting the band on actually does.
             calibration_stats = fit_normaliser(calibration)
-            apply_normaliser(calibration, calibration_stats)
-            apply_normaliser(test, calibration_stats)
+            apply_normaliser(calibration, calibration_stats,
+                             normalise_target=calibrate_targets)
+            apply_normaliser(test, calibration_stats,
+                             normalise_target=calibrate_targets)
+            if not calibrate_targets:
+                # Inputs on the session's own statistics; targets stay in the
+                # space the model was trained to predict.
+                apply_normaliser(calibration, _targets_only(stats))
+                apply_normaliser(test, _targets_only(stats))
         else:
             apply_normaliser(test, stats)
 
@@ -347,6 +406,10 @@ def _prepare_from(recordings, data_cfg, encoder_cfg, *, length_ms=200, stride_ms
             "test_acquisitions": list(protocol["test_acquisitions"]),
             "val_repetitions": list(protocol["val_repetitions"]),
             "calibration_repetitions": list(protocol["calibration_repetitions"]),
+            "calibrate_targets": calibrate_targets if calibration else None,
+            "channels": {m: list(spec["channels"]) for m, spec in
+                         data_cfg.get("modalities", {}).items()
+                         if spec.get("channels") is not None} or None,
             "n_windows_available": sizes_full,
             "n_windows_used": {k: len(v) for k, v in
                                (("train", train), ("val", val), ("test", test),

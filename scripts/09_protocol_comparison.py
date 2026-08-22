@@ -71,6 +71,12 @@ def main() -> int:
                          "the train subsample, which sets the encoder calibration")
     ap.add_argument("--max-val-windows", type=int, default=500)
     ap.add_argument("--calibration-repetitions", type=int, nargs="+", default=[1])
+    ap.add_argument("--no-calibrate-targets", action="store_true",
+                    help="under the calibrated protocol, re-centre INPUTS on the "
+                         "calibration slice but keep TARGETS in training statistics "
+                         "-- what a device without a glove can do. Default "
+                         "re-centres both, which is what every calibrated number so "
+                         "far used.")
     ap.add_argument("--out", type=Path,
                     default=ROOT / "results" / "probe" / "protocol_comparison.json")
     ap.add_argument("--subjects", nargs="+", type=int, default=None,
@@ -92,12 +98,15 @@ def main() -> int:
                                     data_cfg["scope"]["acquisitions"])
 
     payload = {"protocols": {}, "max_windows": args.max_windows,
-               "calibration_repetitions": list(args.calibration_repetitions)}
+               "calibration_repetitions": list(args.calibration_repetitions),
+               "calibrate_targets": not args.no_calibrate_targets}
 
     for label, calib in (("strict", []),
                          ("calibrated", list(args.calibration_repetitions))):
         cfg = copy.deepcopy(data_cfg)
         cfg.setdefault("splits", {})["calibration_repetitions"] = calib
+        cfg.setdefault("normalisation", {})["calibrate_targets"] = (
+            not args.no_calibrate_targets)
         prepared = pipeline._prepare_from(recs, cfg, enc_cfg,
                                           max_windows=args.max_windows,
                                           max_val_windows=args.max_val_windows)

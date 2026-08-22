@@ -378,3 +378,78 @@ def test_protocol_records_which_variant_produced_the_numbers(
     assert protocol["calibration_repetitions"] == [1]
     assert "recalibrated" in protocol["kind"]
     assert protocol["n_windows_used"]["calibration"] > 0
+
+
+# --------------------------------------------------------------------------
+# Channel selection (sensor-count ablation) and target recalibration
+# --------------------------------------------------------------------------
+
+def test_channel_selection_keeps_only_the_named_columns(recordings, data_cfg, encoder_cfg):
+    """DB8's IMU is 16 sensors x 3 axes. "Two sensors" is six columns, the same
+    six in acc, gyro and mag. The cache must not be touched."""
+    data_cfg["modalities"]["acc"]["channels"] = [0, 1, 2, 24, 25, 26]
+    data_cfg["modalities"]["gyro"]["channels"] = [0, 1, 2, 24, 25, 26]
+    before = recordings[0].arrays["acc"].shape[1]
+
+    prepared = pipeline._prepare_from(recordings, data_cfg, encoder_cfg, stride_ms=100)
+    w = prepared["splits"]["train"][0]
+
+    assert w.inputs["acc"].shape[1] == 6
+    assert w.inputs["gyro"].shape[1] == 6
+    assert w.inputs["mag"].shape[1] == 48, "mag was not restricted and must stay whole"
+    assert recordings[0].arrays["acc"].shape[1] == before, "source recording mutated"
+    assert prepared["split_protocol"]["channels"] == {
+        "acc": [0, 1, 2, 24, 25, 26], "gyro": [0, 1, 2, 24, 25, 26]}
+
+
+def test_channel_selection_out_of_range_is_an_error(recordings, data_cfg, encoder_cfg):
+    data_cfg["modalities"]["mag"]["channels"] = [0, 99]
+    with pytest.raises(ValueError, match="out of range"):
+        pipeline._prepare_from(recordings, data_cfg, encoder_cfg, stride_ms=100)
+
+
+def test_no_channel_key_means_every_column(recordings, data_cfg, encoder_cfg):
+    """Every existing result used all columns; absence must mean exactly that."""
+    prepared = pipeline._prepare_from(recordings, data_cfg, encoder_cfg, stride_ms=100)
+    assert prepared["splits"]["train"][0].inputs["acc"].shape[1] == 48
+    assert prepared["split_protocol"]["channels"] is None
+
+
+def test_calibrate_targets_false_keeps_targets_in_training_space(
+        recordings, data_cfg, encoder_cfg):
+    """Inputs re-centred on the calibration slice; targets left in the space the
+    model was trained to predict. The split between the two is the whole point
+    of the flag, so assert both halves."""
+    data_cfg["splits"]["calibration_repetitions"] = [1]
+
+    both = pipeline._prepare_from(recordings, data_cfg, encoder_cfg, stride_ms=100)
+    data_cfg["normalisation"] = {"method": "zscore", "calibrate_targets": False}
+    inputs_only = pipeline._prepare_from(recordings, data_cfg, encoder_cfg, stride_ms=100)
+
+    # Inputs: identical under the two settings (both calibrate inputs).
+    a = np.concatenate([w.inputs["acc"] for w in both["splits"]["test"]])
+    b = np.concatenate([w.inputs["acc"] for w in inputs_only["splits"]["test"]])
+    np.testing.assert_allclose(a, b, rtol=1e-6)
+
+    # Targets: differ, and under inputs-only they match what the TRAINING
+    # normaliser would produce on the same raw targets.
+    t_both = np.stack([w.target for w in both["splits"]["test"]])
+    t_inputs_only = np.stack([w.target for w in inputs_only["splits"]["test"]])
+    assert not np.allclose(t_both, t_inputs_only), "flag had no effect on targets"
+
+    train_stats = inputs_only["normaliser"]["__target__"]
+    raw = pipeline._prepare_from(recordings, data_cfg, encoder_cfg, stride_ms=100,
+                                 normalise=False)
+    t_raw = np.stack([w.target for w in raw["splits"]["test"]])
+    expected = (t_raw - train_stats["centre"]) / train_stats["scale"]
+    np.testing.assert_allclose(t_inputs_only, expected, rtol=1e-5, atol=1e-6)
+
+    assert both["split_protocol"]["calibrate_targets"] is True
+    assert inputs_only["split_protocol"]["calibrate_targets"] is False
+
+
+def test_calibrate_targets_is_recorded_as_none_under_strict(recordings, data_cfg, encoder_cfg):
+    """Under the strict protocol there is no calibration, so the flag is moot
+    and must not masquerade as a setting that applied."""
+    prepared = pipeline._prepare_from(recordings, data_cfg, encoder_cfg, stride_ms=100)
+    assert prepared["split_protocol"]["calibrate_targets"] is None

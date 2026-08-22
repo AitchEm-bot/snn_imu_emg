@@ -15,8 +15,8 @@
 >
 > | | prior record (§2–§7) | **re-measured (§A)** |
 > |---|---|---|
-> | SNN accuracy | R² 0.8221 *(within-session)* | **0.5544** calibrated cross-session |
-> | energy at matched accuracy | 4.4×–5.7× | **1.22×** |
+> | SNN accuracy | R² 0.8221 *(within-session)* | **0.5544** mean / **0.650** median, calibrated cross-session (quote the median — A.11) |
+> | energy at matched accuracy | 4.4×–5.7× | **1.22×–2.6×**, metric-dependent (A.3, A.11) |
 > | matched CNN | ×0.20 / ×0.25 (23k–32k params) | **×0.06 (4,638 params)** |
 >
 > Every energy figure anywhere in this file is **estimated from published
@@ -115,6 +115,10 @@ The sign is one step away.
 
 **The SNN needs 47.7× more parameters (221,458 vs 4,638) to tie.** §2's remark
 that "the SNN is not the more efficient learner" was an understatement.
+
+**Metric-dependent — see A.11.** Matching on the *mean* under inputs-only
+calibration moves the pair to ×0.12 and the ratio to ~2.6×; under the *median*
+no CNN is inside the gate. The gate metric must be fixed before this is quoted.
 
 **No bracket is available.** §3 reported a range because quoting one side selects
 a number. Here there is no CNN below the SNN within reach — ×0.04 drops to
@@ -259,6 +263,121 @@ Subject 1 of 12. One seed for the SNN arms. Calibrated test set is A3 repetition
 repetition 1 is spent on calibration. All energy estimated, never measured on
 silicon. Whether EMG is redundant given the IMU for **amputees** (DB8 subjects 11
 and 12) is untested and could plausibly invert.
+
+### A.10 Ridge regression baseline (experiment 11)
+
+The baseline nobody had run. Standard windowed features — EMG: RMS, MAV,
+waveform length, zero crossings per channel; IMU: mean and SD per channel —
+closed-form ridge, alpha chosen on val, same splits and protocols as everything
+above (`scripts/11_ridge_baseline.py`, `results/probe/ridge_baseline.json`).
+
+| arm | features | est. energy/pred | strict mean / median | **calibrated** mean / median | DOFs > 0.5 |
+|---|---|---|---|---|---|
+| full | 352 | ~48 nJ | −1.17 / −0.28 | **0.392 / 0.494** | 9/18 |
+| EMG-only | 64 | ~18 nJ | 0.02 / 0.44 | **0.440 / 0.481** | 9/18 |
+| IMU-only | 288 | ~30 nJ | −1.52 / −0.65 | **0.238 / 0.392** | 7/18 |
+
+*Energy counts the linear layer as MACs and feature extraction as adds, at the
+same per-op constants as the networks; estimated, not measured.*
+
+Three readings:
+
+- **The networks earn their keep.** Linear gets 0.39–0.44; CNN ×0.25 gets 0.69.
+  The +0.25–0.30 gap is real, so "both nets are overkill" is refuted.
+- **At ~30× less energy.** ~20–50 nJ against 1,436 (SNN) / 1,756 (CNN ×0.06). A
+  0.44 linear decoder at 18 nJ is a genuine frontier point the SNN cannot reach
+  on energy — and it sits well inside the ±0.02 gate of nothing, so no ratio is
+  quoted.
+- **The modality ordering flips.** For the networks IMU beats EMG (0.674 vs
+  0.531, A.5); for ridge EMG beats IMU (0.440 vs 0.238). RMS/MAV/WL are decades
+  of refined EMG feature engineering; "mean and SD" is a crude IMU summary. The
+  IMU's information needs a learned front end; EMG's is reachable linearly. So
+  A.5's finding is partly about what a CNN can *extract*, not only about what
+  the sensors *contain*.
+
+### A.11 Target re-centring check (experiment 12) — **quote the median, not the mean**
+
+Under the calibrated protocol, `apply_normaliser` re-centres the **targets** as
+well as the inputs, using glove labels from the calibration slice. A prosthesis
+has no glove. `normalisation.calibrate_targets: false` (and `scripts/09
+--no-calibrate-targets`) re-centres inputs only — what a glove-less device can
+do — and leaves targets in the space the model was trained to predict.
+
+| model | strict mean / median | calibrated **both** | calibrated **inputs only** | target share of *mean* recovery |
+|---|---|---|---|---|
+| CNN ×0.06 | −0.308 / 0.056 | 0.561 / 0.669 | **0.176 / 0.651** | — |
+| CNN ×0.12 | −0.046 / 0.154 | 0.666 / 0.772 | **0.242 / 0.768** | — |
+| CNN ×0.15 | −0.205 / 0.190 | 0.643 / 0.722 | **0.057 / 0.723** | 69% |
+| CNN ×0.25 | 0.079 / 0.283 | 0.695 / 0.789 | **0.277 / 0.774** | 68% |
+| CNN ×1 | 0.143 / 0.201 | 0.693 / 0.782 | **0.337 / 0.787** | 65% |
+| CNN ×2 | 0.180 / 0.268 | 0.685 / 0.790 | **0.357 / 0.800** | 65% |
+| **SNN** | −0.104 / 0.451 | 0.554 / 0.650 | **0.228 / 0.691** | 50% |
+
+Across CNN widths, re-centring the targets accounts for a median **73% of the
+*mean* recovery and 1% of the *median* recovery.**
+
+- **The median story is robust.** Re-centring the sensors — which a device can do
+  alone — takes the typical joint from ~0.25 to ~0.77. Almost all of it; no glove
+  required.
+- **The mean was inflated.** The 0.69 "calibrated mean" quoted in A.2–A.3 leans
+  on re-zeroing the glove for one or two joints (DOF 18: glove offset shifts 1.08σ
+  between sessions, strict R² −3.07). A glove-less device gets a **mean of
+  ~0.18–0.36**, not 0.69.
+- **Therefore the median is the honest summary.** The mean is dominated by a
+  couple of degenerate joints whose *label* offset, not the user's movement,
+  moves between sessions. (The CyberGlove is itself re-donned, so part of that
+  offset is artefact of the reference, not of the decoder.)
+
+**Consequence for C2 — flagged, not acted on.** The fairness gate matches on the
+*mean*. Under inputs-only calibration the matched CNN moves from ×0.06 to
+**×0.12** (gap 0.014) and the ratio from 1.22× to **~2.6×**; under the *median*
+no CNN sits within 0.02 of the SNN at all (×0.06 at 0.040, ×0.08 at 0.048). So
+the matched pair — and the headline ratio — is **metric- and protocol-dependent
+within a factor of ~2**, and matching on a mean dominated by outlier joints is
+matching on noise. The right move is to gate on a robust metric (median, or mean
+over non-degenerate DOFs), **declared before looking**, then re-match once. That
+is a decision to be made, not one made here. Until it is, C2 is honestly
+"between ~1.2× and ~2.6× depending on the accuracy summary, one seed, one
+subject."
+
+### A.12 IMU sensor-count ablation (experiment 13)
+
+DB8 uses sixteen IMUs. How few are enough? IMU-only CNN, same clock, budgets and
+seed as A.5; subsets **pre-declared** as every 2nd / 4th / 8th / 16th sensor by
+index, chosen before any number was seen (`configs/data_imu_k*.yaml`,
+`results/probe/sensor_count_k*.json`).
+
+| IMUs | input cols | CNN ×0.06 | ×0.12 | ×0.25 | ×0.5 | best median |
+|---|---|---|---|---|---|---|
+| **16** | 48 | 0.452 | 0.601 | 0.674 | **0.677** | 0.779 |
+| **8** | 24 | 0.494 | 0.620 | 0.586 | **0.638** | 0.748 |
+| 4 | 12 | 0.428 | 0.483 | 0.491 | **0.511** | 0.590 |
+| 2 | 6 | 0.066 | −0.020 | −0.050 | −0.049 | 0.054 |
+| 1 | 3 | 0.044 | −0.030 | −0.058 | −0.114 | 0.017 |
+
+*Calibrated-both, mean R²; one seed.*
+
+- **Eight IMUs keep almost everything** (−0.04 mean, −0.03 median vs sixteen).
+- **Four costs ~0.17.** The knee is between four and eight.
+- **Two or one is useless** — R² ≈ 0, not a graceful decline. With the
+  pre-declared rule those two sit at index 0 and 8, which may simply be the wrong
+  muscles; a *training-data-driven* selection of the best 2–4 positions is the
+  obvious follow-up, and must select on training data only.
+
+For the device: **half the sensors for 5% of the accuracy** is a strong
+manufacturability result; below that, placement starts to matter and it has not
+been optimised here.
+
+### A.13 What A.10–A.12 change
+
+- The **median** R² is the number to carry forward; the mean is unstable under
+  the only protocol a glove-less device can run.
+- **C2 is not a point.** It is ~1.2×–2.6× depending on the accuracy summary and
+  calibration variant; the gate metric must be fixed before it is quoted again.
+- The networks beat a linear decoder by +0.25–0.30 — but the linear decoder
+  costs ~30× less energy, and is the frontier point at the low end.
+- Eight IMUs, no EMG, is the current best simple-sensor configuration on this
+  subject: ~0.64 mean / 0.75 median calibrated.
 
 ---
 
@@ -715,7 +834,7 @@ swept at all. "An untuned SNN lost to a tuned CNN" is the accurate statement.
 
 ## 8. Verification
 
-**61 tests passing** (20, + 18 in `tests/test_split_protocol.py` guarding the
+**77 tests passing** (20, + 18 in `tests/test_split_protocol.py` guarding the
 split protocol, window budget and calibration protocol, + 7 in
 `tests/test_checkpoint_resume.py` guarding crash recovery, + 16 in
 `tests/test_scripts_are_runnable.py` checking every script parses and still
