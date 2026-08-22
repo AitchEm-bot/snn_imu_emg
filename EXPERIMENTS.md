@@ -1,0 +1,41 @@
+# Experiments — the ledger
+
+One row per experiment: the question it asked, what it found, in a sentence.
+Kept current. Findings marked **?** have not been run. Details and provenance in
+`RESULTS.md` (§A for everything from #5 on); the reasoning behind the order in
+`DIRECTIONS.md`.
+
+All accuracy is R² on held-out data, subject 1 unless stated. All energy is
+**estimated from published per-operation constants, never measured on
+neuromorphic silicon.**
+
+## Done
+
+| # | Experiment | Research question | Finding | In a sentence |
+|---|---|---|---|---|
+| 1 | **C1 rate ablation** (3 arms × 3 seeds) | Does clocking each sensor at its own rate beat resampling everything to one rate? | **No.** Multi-rate sits exactly on the line between its two controls; 74 Hz decimation matches it at 2.5× less energy. | The novelty doesn't bend the accuracy–energy curve. |
+| 2 | **C2 energy at matched accuracy** | Does the SNN use less energy than an equally accurate CNN? | 4.4×–5.7× — **withdrawn**, see #9. | Looked good under a broken test. |
+| 3 | **C3 latency** | Is the SNN faster to respond? | **No.** Both wait the same 200 ms window. | No structural asymmetry exists in the code. |
+| 4 | **Loihi fixed-point cross-check** | Do the op counts survive hardware-faithful arithmetic? | **Yes**, −0.047%. | The counting is right; the conclusions drawn from it weren't. |
+| 5 | **Cross-session probe** (split fix) | What does accuracy look like on a session the model never saw? | **0.85 → 0.10**, both architectures. | Every prior accuracy number was within-session. |
+| 6 | **Encoder range check** | Is the SNN's encoder blind on the new session? | **No** — activation drops only 1.4–2.3%. | The problem isn't the front end. |
+| 7 | **Calibration protocol** | Is the collapse a calibration problem or a transfer problem? | **Calibration.** Re-centring on a held-out slice recovers 0.10 → 0.55–0.69. | The shift is first-order; a few seconds on don fixes most of it. |
+| 8 | **Learning curve** (1k–16k windows, both protocols) | Does more training data buy cross-session accuracy? | **No.** 16× more data moves it ≤0.08; optimum 8,000. | Window count is not the bottleneck. |
+| 9 | **Small-width CNN sweep + energy** | Is there an accuracy-matched CNN, and what's the real ratio? | **CNN ×0.06** (4,638 params) matches; **1.22×**, one seed. | The SNN needs 47× the parameters to tie and barely wins on energy. |
+| 10 | **Modality ablation + energy** | Which sensors carry the signal? | **IMU.** Dropping EMG costs 0.02; dropping IMU costs 0.21. SNN is 5.18× on EMG alone, 1.22× with IMU. | Spiking suits sparse EMG; dense IMU erases the advantage — and IMU is what you need. |
+
+## Next
+
+| # | Experiment | Research question | Finding | Cost |
+|---|---|---|---|---|
+| 11 | **Ridge regression baseline** | Does a linear model on standard windowed features get close to the nets? | **?** — if ~0.6, both networks are overkill | ~1 h, laptop |
+| 12 | **Target-recentring check** | How much of the calibrated recovery comes from re-zeroing the glove labels rather than the inputs? | **?** | ~1 h, laptop |
+| 13 | **IMU sensor-count ablation** (16 → 8 → 4 → 2) | How few IMUs are enough? | **?** — the "simple sensors" number | ~2 h, laptop |
+| 14 | **SNN fair sweeps** (`n_fields`, threshold, base rate, 3 seeds) | Does the SNN close the gap when tuned as thoroughly as the CNN was? | **?** — makes the negative publishable either way | ~1 day, laptop — *or uni* |
+| 15 | **Anytime readout** | Can the SNN predict *before* the 200 ms window ends? | **?** — the one latency claim a CNN can't make | ~1 day |
+| 16 | **Uni run: 12 subjects** incl. amputees 11 & 12 | Do #7 and #10 hold across people? Does cross-subject pretraining raise accuracy? | **?** — the n=12 result | ~33 h, uni (`RUNBOOK.md`) |
+| 17 | **Synergy target** (2–4 components instead of 18 joints) | What accuracy is reachable on what a hand can actually execute? | **?** — *declared as a different question, not a rescue* | ~1 day |
+
+**Order:** 11 → 12 → 13 on the laptop first — each is cheap and each could change
+what is worth running at the university. Decide 14's venue before running it.
+Then 16. 15 and 17 depend on which paper is being written (`DIRECTIONS.md` §8).
