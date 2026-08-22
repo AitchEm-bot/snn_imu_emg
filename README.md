@@ -132,6 +132,7 @@ Scale beyond the prototype by editing `configs/data.yaml → scope.subjects`
 ## The three claims
 
 **All three were re-measured cross-session on 2026-08-21. See `RESULTS.md` §A.**
+**Where this leaves the project, and what to do next: `DIRECTIONS.md`.**
 
 | | Claim | Where it is tested | Outcome |
 |---|---|---|---|
