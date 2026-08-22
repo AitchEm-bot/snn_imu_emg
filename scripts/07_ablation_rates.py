@@ -67,6 +67,20 @@ def main() -> int:
                          "Repetitions of the test acquisition spent re-fitting the "
                          "normaliser and excluded from test. Pass with no values for "
                          "the strict (uncalibrated) protocol.")
+    # Encoder overrides, for the SNN sweep the CNN already had (RESULTS.md A.8).
+    # Applied to every arm in this run so arms stay comparable with each other.
+    ap.add_argument("--n-fields", type=int, default=None,
+                    help="override encoders.yaml -> rate.n_fields (IMU receptive fields; "
+                         "sets ~87%% of the encoder SynOps)")
+    ap.add_argument("--theta-percentile", type=float, default=None,
+                    help="override encoders.yaml -> delta.theta_percentile (EMG threshold)")
+    ap.add_argument("--base-rate", type=int, default=None,
+                    help="override encoders.yaml -> clock.base_rate_hz for the "
+                         "phase_accumulator arm; inputs faster than it are resampled "
+                         "down, slower ones keep their gating")
+    ap.add_argument("--save-model", action="store_true",
+                    help="write <out-stem>.<arm>.s<seed>.pt and the encoder config "
+                         "used, so scripts/09 can re-score the run under other protocols")
     ap.add_argument("--out", type=Path, default=ROOT / "results" / "ablation_rates.json")
     ap.add_argument("--subjects", nargs="+", type=int, default=None,
                     help="overrides configs/data.yaml -> scope.subjects. One "
@@ -102,6 +116,12 @@ def main() -> int:
         log.info("=" * 62)
         log.info("ARM: %s", arm)
         local_encoder = json.loads(json.dumps(encoder_cfg))
+        if args.n_fields is not None:
+            local_encoder.setdefault("rate", {})["n_fields"] = int(args.n_fields)
+        if args.theta_percentile is not None:
+            local_encoder.setdefault("delta", {})["theta_percentile"] = float(args.theta_percentile)
+        if args.base_rate is not None and arm == "phase_accumulator":
+            local_encoder.setdefault("clock", {})["base_rate_hz"] = int(args.base_rate)
 
         # Identical budgets across arms, or the arms differ by how much data they
         # saw as well as by how they clock it, and the comparison means nothing.
@@ -213,6 +233,9 @@ def main() -> int:
             "max_windows": args.max_windows,
             "split_protocol": prepared["split_protocol"],
             "epochs_requested": args.epochs,
+            "encoder_overrides": {"n_fields": args.n_fields,
+                                  "theta_percentile": args.theta_percentile,
+                                  "base_rate_hz": args.base_rate},
             "epochs_run": len(history["history"]),
             "best_val_r2": history["best_val_r2"],
             "n_windows": {k: len(v) for k, v in prepared["splits"].items()},
@@ -225,6 +248,14 @@ def main() -> int:
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(results, indent=2, default=str), encoding="utf-8")
+    if args.save_model and "model" in locals():
+        # Last arm trained in this process. The sweep runs one arm per process, so
+        # this is the arm; a multi-arm run should not pass --save-model.
+        torch.save({"state_dict": model.state_dict(), "config": cfg,
+                    "branch_inputs": {m: e.n_units for m, e in prepared["encoders"].items()}},
+                   args.out.with_name(f"{args.out.stem}.{arm}.s{seed}.pt"))
+        args.out.with_name(f"{args.out.stem}.{arm}.s{seed}.encoders.yaml").write_text(
+            yaml.safe_dump(local_encoder, sort_keys=False), encoding="utf-8")
 
     print()
     print("=" * 74)

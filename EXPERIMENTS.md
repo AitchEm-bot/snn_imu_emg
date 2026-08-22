@@ -30,11 +30,12 @@ neuromorphic silicon.**
 |---|---|---|---|---|
 | 11 | **Ridge regression baseline** | Does a linear model on standard windowed features get close to the nets? | **No — 0.39–0.44 calibrated** vs CNN 0.69; but at ~30× less energy (~20–50 nJ). Modality order flips: ridge prefers EMG, nets prefer IMU. | The nets earn +0.25–0.30; the linear decoder is the low-energy frontier point. |
 | 12 | **Target-recentring check** | How much of the calibrated recovery comes from re-zeroing the glove labels rather than the inputs? | **73% of the *mean* recovery, 1% of the *median*.** Glove-less device: mean ~0.18–0.36, median ~0.65–0.80. | Quote the median. C2's matched pair moves with the metric (1.2×–2.6×); fix the gate metric before quoting again. |
+| 12b | **C2 re-match on a declared metric** (median, inputs-only, gate 0.02) | Once the metric is fixed in advance, is there a matched pair? | **No CNN inside the gate.** Bracket ×0.06 (1.22×) – ×0.15 (3.34×). Calibrated-both for continuity: ×0.10 → 1.93×. | C2 is a bracket, 1.2×–3.3×, not a number — and one seed. |
 | 13 | **IMU sensor-count ablation** (16 → 8 → 4 → 2 → 1) | How few IMUs are enough? | **8 keeps ~all** (−0.04); 4 costs 0.17; 2 and 1 collapse to ~0 (pre-declared positions). | Half the sensors for 5% of the accuracy; below that, placement matters and is unoptimised. |
-| 14 | **SNN fair sweeps** (`n_fields`, threshold, base rate, 3 seeds) | Does the SNN close the gap when tuned as thoroughly as the CNN was? | **?** — makes the negative publishable either way | ~1 day, laptop — *or uni* |
+| 14 | **SNN fair sweeps** (`n_fields` × base rate × 3 seeds; threshold to uni) | Does the SNN close the gap when tuned as thoroughly as the CNN was? | **running** (laptop, 36 runs, started 2026-08-23) — smoke: 12× fewer SynOps at n_fields 2 / 148 Hz, accuracy unknown | ~10 h laptop |
 | 15 | **Anytime readout** | Can the SNN predict *before* the 200 ms window ends? | **?** — the one latency claim a CNN can't make | ~1 day |
 | 16 | **Uni run: 12 subjects** incl. amputees 11 & 12 | Do #7 and #10 hold across people? Does cross-subject pretraining raise accuracy? | **?** — the n=12 result | ~33 h, uni (`RUNBOOK.md`) |
 | 17 | **Synergy target** (2–4 components instead of 18 joints) | What accuracy is reachable on what a hand can actually execute? | **?** — *declared as a different question, not a rescue* | ~1 day |
 
-**Order:** 11–13 done on the laptop (2026-08-22). Decide 14's venue before running it.
+**Order:** 11–13 done on the laptop (2026-08-22); 14 reduced grid running on the laptop (2026-08-23), threshold sweep + more seeds to the uni.
 Then 16. 15 and 17 depend on which paper is being written (`DIRECTIONS.md` §8).

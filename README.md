@@ -137,7 +137,7 @@ Scale beyond the prototype by editing `configs/data.yaml → scope.subjects`
 | | Claim | Where it is tested | Outcome |
 |---|---|---|---|
 | **C1** | Modality-specific encoders reconcile mismatched rates | `07_ablation_rates.py` | **NOT SUPPORTED** |
-| **C2** | Lower energy than standard AI | `06_energy_latency_report.py` | **1.2×–2.6×**, depends on which accuracy summary is matched (was 4.4×–5.7× under a broken split) |
+| **C2** | Lower energy than standard AI | `06_energy_latency_report.py` | **no point estimate** — on the declared metric no CNN is inside the gate; bracket **1.2×–3.3×** (was 4.4×–5.7× under a broken split) |
 | **C3** | Lower latency | `metrics/latency.py` | **NOT SUPPORTED** — 200 ms both |
 | — | *the goal: higher accuracy AND lower energy* | — | **NOT ACHIEVED** |
 
@@ -215,7 +215,7 @@ raw → 345 MB decimated cache).
 | `06_energy_latency_report.py` | works — **1.22x** at matched accuracy cross-session (§A.3) |
 | `07_ablation_rates.py` | **run to completion**, 3 arms x 3 seeds — **C1 not supported** |
 | `08_aggregate_ablation.py` | works — per-arm mean±std, verdict, figure |
-| `tests/` | **77 passing** |
+| `tests/` | **78 passing** |
 
 **All rows above pre-date the split fix** and are pending re-run under the
 held-out-acquisition protocol. Under the current split the budgets are per-split

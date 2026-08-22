@@ -16,7 +16,7 @@
 > | | prior record (§2–§7) | **re-measured (§A)** |
 > |---|---|---|
 > | SNN accuracy | R² 0.8221 *(within-session)* | **0.5544** mean / **0.650** median, calibrated cross-session (quote the median — A.11) |
-> | energy at matched accuracy | 4.4×–5.7× | **1.22×–2.6×**, metric-dependent (A.3, A.11) |
+> | energy at matched accuracy | 4.4×–5.7× | **no point estimate** — bracket **1.2×–3.3×** on the declared metric (A.14) |
 > | matched CNN | ×0.20 / ×0.25 (23k–32k params) | **×0.06 (4,638 params)** |
 >
 > Every energy figure anywhere in this file is **estimated from published
@@ -378,6 +378,43 @@ been optimised here.
   costs ~30× less energy, and is the frontier point at the low end.
 - Eight IMUs, no EMG, is the current best simple-sensor configuration on this
   subject: ~0.64 mean / 0.75 median calibrated.
+
+### A.14 C2 re-matched on a declared metric (experiment 12b)
+
+A.11 showed the matched pair moves with the metric. So the metric was fixed
+first and applied once (`scripts/13_c2_rematch.py`, declaration in its
+docstring, output `results/probe/c2_rematch.json`):
+
+- **metric** = median per-DOF R² — robust to the degenerate joints, no threshold
+- **protocol** = calibrated, **inputs only** — what a glove-less device can run
+- **gate** = |Δ median| ≤ 0.02; **no CNN inside → no ratio, bracket only**
+
+| protocol | SNN median | CNNs inside the gate | verdict |
+|---|---|---|---|
+| **calibrated, inputs only** (headline) | 0.6911 | **none** — ×0.06 at −0.040, ×0.15 at +0.032 | **no ratio quoted.** Bracket: ×0.06 (0.651, **1.22×**) below, ×0.15 (0.723, **3.34×**) above |
+| calibrated, both (continuity) | 0.6497 | ×0.06, ×0.08, ×0.10 | closest ×0.10 (Δ −0.0009) → **1.93×** |
+
+**So C2, on the declared metric and the glove-less protocol, is not a number.**
+The SNN's median sits between two CNN widths, neither within 0.02, and the
+energy ratio is somewhere between 1.2× and 3.3×. That is wide because the CNN's
+accuracy is flat across ×0.06–×0.10 (0.64–0.65) and then jumps at ×0.12 — there
+is no CNN *at* the SNN's accuracy to compare against. One seed per model; the
+SNN's own median moved 0.650 → 0.691 between the two calibration variants while
+the CNNs barely moved, which is itself a one-seed warning.
+
+What would settle it: train CNN widths in the ×0.10–×0.15 gap, and add seeds to
+the SNN. Both are in the university run's remit. Until then the honest line is:
+**"between ~1.2× and ~3.3× at matched median accuracy; not quotable as a point."**
+
+### A.15 Experiment 14 — the SNN sweep, running
+
+`scripts/run_snn_sweep.sh`. `n_fields` {2, 3, 4, 8} × `base_rate_hz` {74, 148,
+1111} × 3 seeds = 36 runs, budgets as A; `theta_percentile` held at 90 (goes to
+the university run). Results land in `results/probe/snn_sweep/` and will be
+written up as A.15 when complete. A smoke run at `n_fields=2, base 148 Hz` gave
+**1.24 × 10⁵ SynOps/prediction against 1.47 × 10⁶ at the default** — a 12×
+reduction in operation count before any accuracy is known. Whether accuracy
+survives it is the question.
 
 ---
 

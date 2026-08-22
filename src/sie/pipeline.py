@@ -213,9 +213,31 @@ class CommonRateDataset(MultiRateDb8Dataset):
 
 
 def prepare(data_cfg, encoder_cfg, *, cache_dir, **kwargs):
-    """Everything up to the DataLoaders, shared by every downstream script."""
+    """Everything up to the DataLoaders, shared by every downstream script.
+
+    If the clock's ``base_rate_hz`` is BELOW some input's native rate, that input
+    is resampled down to the base first. A modality cannot emit faster than the
+    tick it lives on, so the alternative is a step < 1 and several arrivals
+    collapsing into one tick -- silently. Every existing result used base 1111,
+    above every sensor, so this path changes nothing already published; it is
+    what lets the base rate be swept (74 / 148 / 1111) while slower modalities
+    keep their own gating.
+    """
     scope = data_cfg["scope"]
     recordings = load_recordings(cache_dir, scope["subjects"], scope["acquisitions"])
+    base = encoder_cfg.get("clock", {}).get("base_rate_hz")
+    inputs = tuple(m for m, spec in data_cfg["modalities"].items()
+                   if spec.get("role") == "input")
+    if base is not None:
+        too_fast = tuple(m for m in inputs
+                         if int(data_cfg["modalities"][m]["native_rate_hz"]) > int(base))
+        if too_fast:
+            log.info("base rate %d Hz is below %s -- resampling those down to it; "
+                     "slower modalities keep their own arrival gating", int(base), too_fast)
+            recordings = retime_recordings(recordings, int(base), too_fast)
+            data_cfg = json.loads(json.dumps(data_cfg))
+            for m in too_fast:
+                data_cfg["modalities"][m]["native_rate_hz"] = int(base)
     return _prepare_from(recordings, data_cfg, encoder_cfg, **kwargs)
 
 
