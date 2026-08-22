@@ -41,6 +41,8 @@ def main() -> int:
     parser.add_argument("--keep-raw", action="store_true",
                         help="do not delete the 1 GB .mat after caching")
     parser.add_argument("-v", "--verbose", action="store_true")
+    parser.add_argument("--subjects", nargs="+", type=int, default=None,
+                    help="overrides configs/data.yaml -> scope.subjects")
     args = parser.parse_args()
 
     logging.basicConfig(
@@ -65,6 +67,10 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     evict = dl.get("evict_raw_after_decimate", True) and not args.keep_raw
+
+    if args.subjects is not None:
+
+        scope["subjects"] = list(args.subjects)
 
     for subject in scope["subjects"]:
         for acquisition in scope["acquisitions"]:

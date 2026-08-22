@@ -19,7 +19,8 @@ from .data import cache
 from .data.dataset import MultiRateDb8Dataset, multirate_collate
 from .data.windows import (
     apply_normaliser,
-    fit_normaliser,
+    fit_normaliser, fit_normaliser_per_subject,
+    apply_normaliser_per_subject,
     make_windows,
     split_by_acquisition,
     split_by_repetition,
@@ -293,7 +294,21 @@ def _prepare_from(recordings, data_cfg, encoder_cfg, *, length_ms=200, stride_ms
 
     stats = None
     calibration_stats = None
-    if normalise:
+    per_subject = bool(data_cfg.get("normalisation", {}).get("per_subject", False))
+    if normalise and per_subject:
+        # Cross-subject training. One normaliser per person, so nobody's EMG is
+        # expressed in somebody else's units. Identical to the pooled path when
+        # only one subject is loaded.
+        stats = fit_normaliser_per_subject(train)
+        for subset in (train, val):
+            apply_normaliser_per_subject(subset, stats)
+        if calibration:
+            calibration_stats = fit_normaliser_per_subject(calibration)
+            apply_normaliser_per_subject(calibration, calibration_stats)
+            apply_normaliser_per_subject(test, calibration_stats)
+        else:
+            apply_normaliser_per_subject(test, stats)
+    elif normalise:
         stats = fit_normaliser(train)          # TRAIN ONLY
         for subset in (train, val):
             apply_normaliser(subset, stats)
@@ -338,6 +353,8 @@ def _prepare_from(recordings, data_cfg, encoder_cfg, *, length_ms=200, stride_ms
                                 ("calibration", calibration))},
             "budgets": {"train": max_windows, "val": max_val_windows,
                         "test": max_test_windows},
+            "subjects": sorted({w.subject for w in train}),
+            "normalisation": ("per-subject" if per_subject else "pooled"),
         },
     }
 

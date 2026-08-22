@@ -37,3 +37,8 @@ Thumbs.db
 # Probe runs: keep the JSON findings, not the 62 MB of checkpoints behind them.
 # The checkpoints stay on disk -- scripts/09 re-scores them without retraining.
 results/probe/*/models/
+
+# University run: same rule -- keep the JSON, not the weights.
+results/uni/*/models/
+results/uni/*/*/models/
+results/uni/_queues/

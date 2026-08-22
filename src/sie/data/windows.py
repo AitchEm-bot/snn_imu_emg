@@ -26,6 +26,7 @@ class MultiRateWindow:
     inputs: dict[str, np.ndarray]   # modality -> [n_samples_m, n_channels_m]
     target: np.ndarray              # [18] glove at right edge
     label: int                      # restimulus, for stratification only
+    subject: int                    # which person this came from
     acquisition: int                # which recording session this came from
     repetition: int
     t_start_s: float
@@ -132,6 +133,12 @@ def make_windows(
             # previously dropped here, which is what let A3 -- the designated
             # held-out session -- fall silently into the training set: the split
             # could only see repetition numbers, and A3 has none above 2.
+            # Subject identity, for the same reason acquisition is carried: a
+            # normaliser fitted across pooled subjects z-scores one person's EMG
+            # by another's amplitude, and nothing downstream can undo that or
+            # even detect it. No default -- a window that forgets who it came
+            # from must fail loudly.
+            subject=int(rec.subject),
             acquisition=int(rec.acquisition),
             repetition=repetition,
             t_start_s=float(t_start),
@@ -177,6 +184,47 @@ def fit_normaliser(windows: list[MultiRateWindow], method: str = "zscore") -> di
                                              targets.std(axis=0))}
     stats["__method__"] = method
     return stats
+
+
+def fit_normaliser_per_subject(windows: list[MultiRateWindow],
+                               method: str = "zscore") -> dict[int, dict]:
+    """One normaliser per subject, keyed by subject id.
+
+    Surface EMG amplitude is a property of the person as much as the movement:
+    skin impedance, subcutaneous fat, muscle mass and electrode contact all scale
+    it. Pooling subjects into one z-score therefore expresses subject A's
+    contraction in units of subject B's anatomy, and the network cannot recover
+    what the division destroyed. IMU offsets carry the same problem via limb
+    geometry and sensor placement.
+
+    Used for cross-subject training. Single-subject runs are unaffected: one
+    subject in, one normaliser out, identical to the pooled path.
+    """
+    by_subject: dict[int, list[MultiRateWindow]] = {}
+    for window in windows:
+        by_subject.setdefault(window.subject, []).append(window)
+    return {s: fit_normaliser(w, method) for s, w in sorted(by_subject.items())}
+
+
+def apply_normaliser_per_subject(windows: list[MultiRateWindow],
+                                 stats_by_subject: dict[int, dict],
+                                 normalise_target: bool = True) -> None:
+    """Apply each subject's own statistics. Raises on an unseen subject.
+
+    An unseen subject at test time means the split put a person in test whose
+    statistics were never fitted -- which is a legitimate protocol (cross-subject
+    generalisation), but it needs its own calibration path rather than silently
+    borrowing someone else's numbers.
+    """
+    missing = {w.subject for w in windows} - set(stats_by_subject)
+    if missing:
+        raise KeyError(
+            f"no normaliser fitted for subject(s) {sorted(missing)}; fitted: "
+            f"{sorted(stats_by_subject)}. A held-out SUBJECT needs an explicit "
+            f"calibration path -- it must not borrow another subject's statistics.")
+    for window in windows:
+        apply_normaliser([window], stats_by_subject[window.subject],
+                         normalise_target=normalise_target)
 
 
 def apply_normaliser(windows: list[MultiRateWindow], stats: dict,

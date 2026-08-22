@@ -83,6 +83,23 @@ normalisation:
   # `splits` below, and a second place to say it is a second place to drift.
   method: "zscore"                           # emg often better with "robust"
 
+  # READ BY src/sie/pipeline.py::_prepare_from.
+  #
+  # false -> ONE normaliser across everything loaded. Correct and simplest for a
+  #          single subject, which is what every result so far uses.
+  # true  -> one normaliser PER SUBJECT. REQUIRED for any multi-subject run.
+  #
+  # Surface EMG amplitude is a property of the person as much as the movement --
+  # skin impedance, subcutaneous fat, muscle mass and electrode contact all scale
+  # it, and IMU offsets carry the same problem through limb geometry. Pooling
+  # subjects into one z-score expresses subject A's contraction in units of
+  # subject B's anatomy, and nothing downstream can detect or undo that.
+  #
+  # With one subject loaded the two paths are identical, so leaving this true
+  # costs nothing; it is false by default only so that no existing result changes
+  # meaning silently.
+  per_subject: false
+
 splits:
   # READ BY src/sie/pipeline.py::resolve_split_protocol. Both keys are required;
   # there are no code-side defaults, deliberately.

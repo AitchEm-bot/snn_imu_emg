@@ -73,10 +73,18 @@ def main() -> int:
     ap.add_argument("--calibration-repetitions", type=int, nargs="+", default=[1])
     ap.add_argument("--out", type=Path,
                     default=ROOT / "results" / "probe" / "protocol_comparison.json")
+    ap.add_argument("--subjects", nargs="+", type=int, default=None,
+                    help="overrides configs/data.yaml -> scope.subjects. One "
+                         "subject per run gives the standard per-subject DB8 "
+                         "protocol; several at once needs "
+                         "normalisation.per_subject, or one person's EMG is "
+                         "z-scored by another's amplitude.")
     args = ap.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)-7s %(message)s")
     data_cfg = yaml.safe_load(args.data_config.read_text(encoding="utf-8"))
+    if args.subjects is not None:
+        data_cfg.setdefault("scope", {})["subjects"] = list(args.subjects)
     enc_cfg = yaml.safe_load(args.encoder_config.read_text(encoding="utf-8"))
     cnn_cfg = yaml.safe_load(args.cnn_config.read_text(encoding="utf-8"))
 

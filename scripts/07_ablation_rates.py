@@ -68,12 +68,20 @@ def main() -> int:
                          "normaliser and excluded from test. Pass with no values for "
                          "the strict (uncalibrated) protocol.")
     ap.add_argument("--out", type=Path, default=ROOT / "results" / "ablation_rates.json")
+    ap.add_argument("--subjects", nargs="+", type=int, default=None,
+                    help="overrides configs/data.yaml -> scope.subjects. One "
+                         "subject per run gives the standard per-subject DB8 "
+                         "protocol; several at once needs "
+                         "normalisation.per_subject, or one person's EMG is "
+                         "z-scored by another's amplitude.")
     args = ap.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)-7s %(message)s")
     log = logging.getLogger("ablation")
 
     data_cfg = yaml.safe_load(args.data_config.read_text(encoding="utf-8"))
+    if args.subjects is not None:
+        data_cfg.setdefault("scope", {})["subjects"] = list(args.subjects)
     if args.calibration_repetitions is not None:
         data_cfg.setdefault("splits", {})["calibration_repetitions"] = list(
             args.calibration_repetitions)

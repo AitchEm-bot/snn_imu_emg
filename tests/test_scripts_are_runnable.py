@@ -29,16 +29,18 @@ SCRIPTS = sorted((ROOT / "scripts").glob("*.py"))
 REQUIRED_FLAGS = {
     "03_train_snn.py": ["--max-windows", "--max-val-windows", "--max-test-windows",
                         "--epochs", "--seed", "--out", "--calibration-repetitions",
-                        "--no-resume"],
+                        "--no-resume", "--subjects"],
     "04_train_cnn.py": ["--max-windows", "--max-val-windows", "--epochs",
                         "--width-sweep", "--out", "--calibration-repetitions",
-                        "--no-resume"],
+                        "--no-resume", "--subjects"],
     "07_ablation_rates.py": ["--arms", "--max-windows", "--max-val-windows",
                              "--epochs", "--seed", "--device", "--out",
-                             "--calibration-repetitions", "--no-resume"],
+                             "--calibration-repetitions", "--no-resume",
+                             "--subjects"],
     "09_protocol_comparison.py": ["--cnn-models", "--snn-checkpoint",
                                   "--max-windows", "--calibration-repetitions",
-                                  "--out"],
+                                  "--out", "--subjects"],
+    "10_aggregate_subjects.py": ["--results", "--out"],
 }
 
 
