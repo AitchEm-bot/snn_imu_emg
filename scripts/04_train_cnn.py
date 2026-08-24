@@ -49,6 +49,10 @@ def main() -> int:
     ap.add_argument("--epochs", type=int, default=None)
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--width-sweep", nargs="+", type=float, default=None)
+    ap.add_argument("--seed", type=int, default=None,
+                    help="overrides cnn_baseline.yaml -> train.seed. Seeds weight init "
+                         "AND the training loop, mirroring scripts/03, so multi-seed "
+                         "sweeps measure run-to-run spread on both architectures alike.")
     ap.add_argument("--no-resume", action="store_true",
                     help="ignore any existing checkpoint and start from scratch")
     ap.add_argument("--calibration-repetitions", type=int, nargs="*", default=None,
@@ -80,6 +84,9 @@ def main() -> int:
     if args.epochs is not None:
         train_cfg["epochs"] = args.epochs
     train_cfg.setdefault("epochs", 30)
+    if args.seed is not None:
+        train_cfg["seed"] = int(args.seed)
+    seed = int(train_cfg.get("seed", 0))
 
     prepared = pipeline.prepare(data_cfg, encoder_cfg, cache_dir=args.cache_dir,
                                 max_windows=args.max_windows,
@@ -100,6 +107,12 @@ def main() -> int:
     widths = args.width_sweep or [1.0]
     results = {}
     for width in widths:
+        # Seed BEFORE construction, as scripts/03 and 07 do: fit() seeds only
+        # after, so initialisation would otherwise draw from whatever state the
+        # previous width left behind -- widths later in the sweep would not be
+        # reproducible in isolation.
+        torch.manual_seed(seed)
+        np.random.seed(seed)
         model = Conv1dBaseline(cnn_cfg, width_multiplier=width)
         log.info("width x%.2f: %d parameters", width, model.n_parameters())
         ckpt_path = Path(args.out) / "models" / f"cnn_x{width:g}.ckpt"

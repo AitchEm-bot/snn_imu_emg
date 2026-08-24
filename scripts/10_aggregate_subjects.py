@@ -1,23 +1,25 @@
 #!/usr/bin/env python
-"""Aggregate the university run across subjects.
+"""Aggregate the validation campaign across subjects, seeds and protocols.
 
     python scripts/10_aggregate_subjects.py --results results/uni
 
-Turns per-subject files into the table the paper needs: mean +/- SD across
-people, for both test-time protocols, for both architectures.
+Reads the per-(subject, seed, variant) files stage 2b writes:
 
-Two things this refuses to do quietly.
+    protocol_s<subject>.seed<seed>.<variant>.json     variant in {io, both}
 
-It will not average across subjects that were run under DIFFERENT split
-protocols -- numbers from a calibrated run and an uncalibrated one are not the
-same measurement, and a mean over both is meaningless. Mismatches are listed and
-the affected rows are withheld.
+and reduces them in the pre-registered order (VALIDATION.md section 2): median
+per-DOF R2 is the metric; seeds are averaged within a subject first, then
+subjects are summarised as mean +/- SD across people; the "io"
+(calibrated-inputs-only) variant is the HEADLINE and "both" is continuity.
+Legacy single-file names (protocol_s<subject>.json) are still accepted so a
+partial old-style run can be read.
 
-It reports n explicitly on every row. With 12 subjects an SD is descriptive, not
-inferential, and a mean over 3 subjects that happen to have finished is not a
-result about the cohort. Subjects 11 and 12 are transradial amputees and are
-broken out separately, because pooling them with ten able-bodied subjects hides
-the one comparison most likely to matter for a prosthesis.
+Three refusals, deliberate:
+  * numbers from different split protocols are never averaged -- mismatches are
+    listed and the affected rows withheld;
+  * amputees (DB8 subjects 11, 12) are never pooled with able-bodied subjects;
+  * n is printed on every row, because a mean over whichever three subjects
+    happened to finish is not a cohort result.
 """
 from __future__ import annotations
 
@@ -32,6 +34,8 @@ ROOT = Path(__file__).resolve().parents[1]
 log = logging.getLogger("aggregate")
 
 AMPUTEE_SUBJECTS = {11, 12}          # DB8: 1-10 able-bodied, 11-12 transradial
+PATTERNS = (re.compile(r"protocol_s(\d+)\.seed(\d+)\.(io|both)\.json$"),
+            re.compile(r"protocol_s(\d+)\.json$"))
 
 
 def _mean_sd(values):
@@ -45,105 +49,115 @@ def _mean_sd(values):
 
 def _fmt(mean, sd, n):
     if mean is None:
-        return "     --      "
+        return "      --      "
     if sd is None:
         return f"{mean:>7.4f}  (n=1)"
-    return f"{mean:>7.4f} +/- {sd:.4f}"
+    return f"{mean:>7.4f} +/-{sd:.3f}"
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--results", type=Path, default=ROOT / "results" / "uni")
+    ap.add_argument("--metric", choices=["median_per_dof", "mean_active"],
+                    default="median_per_dof",
+                    help="pre-registered: median_per_dof (VALIDATION.md section 2)")
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)-7s %(message)s")
 
-    files = sorted(args.results.glob("protocol_s*.json"))
-    if not files:
-        log.error("no protocol_s*.json under %s -- has stage 2b run?", args.results)
+    # data[variant][subject][seed] = payload
+    data: dict = {"io": {}, "both": {}}
+    for f in sorted(args.results.glob("protocol_s*.json")):
+        m = PATTERNS[0].search(f.name)
+        if m:
+            subject, seed, variant = int(m.group(1)), int(m.group(2)), m.group(3)
+        elif PATTERNS[1].search(f.name):
+            subject, seed, variant = int(PATTERNS[1].search(f.name).group(1)), 0, "both"
+        else:
+            continue
+        data[variant].setdefault(subject, {})[seed] = json.loads(f.read_text(encoding="utf-8"))
+    if not any(data.values()):
+        log.error("no protocol_s* files under %s -- has stage 2b run?", args.results)
         return 1
 
-    per_subject, protocols_seen = {}, {}
-    for f in files:
-        m = re.search(r"protocol_s(\d+)\.json$", f.name)
-        if not m:
+    payload = {"metric": args.metric, "variants": {}}
+    for variant in ("io", "both"):
+        per_subject = data[variant]
+        if not per_subject:
             continue
-        subject = int(m.group(1))
-        payload = json.loads(f.read_text(encoding="utf-8"))
-        per_subject[subject] = payload
-        for label, entry in payload.get("protocols", {}).items():
-            sp = entry.get("split_protocol") or {}
-            key = (label, tuple(sp.get("test_acquisitions") or ()),
-                   tuple(sp.get("val_repetitions") or ()),
-                   tuple(sp.get("calibration_repetitions") or ()))
-            protocols_seen.setdefault(key, []).append(subject)
+        # protocol comparability across everything in this variant
+        seen = {}
+        for s, seeds in per_subject.items():
+            for sd, d in seeds.items():
+                for label, entry in d.get("protocols", {}).items():
+                    sp = entry.get("split_protocol") or {}
+                    key = (label, tuple(sp.get("test_acquisitions") or ()),
+                           tuple(sp.get("val_repetitions") or ()),
+                           tuple(sp.get("calibration_repetitions") or ()),
+                           sp.get("calibrate_targets"))
+                    seen.setdefault(label, set()).add(key)
+        mismatches = [f"{label}: {len(keys)} distinct protocols"
+                      for label, keys in seen.items() if len(keys) > 1]
 
-    # Protocol comparability, before any averaging.
-    mismatches = []
-    for label in ("strict", "calibrated"):
-        variants = {k: v for k, v in protocols_seen.items() if k[0] == label}
-        if len(variants) > 1:
-            mismatches.append(
-                f"{label}: {len(variants)} different protocols across subjects -> "
-                + "; ".join(f"{k[1:]} on subjects {sorted(v)}" for k, v in variants.items()))
+        subjects = sorted(per_subject)
+        groups = {"able-bodied": [s for s in subjects if s not in AMPUTEE_SUBJECTS],
+                  "amputee": [s for s in subjects if s in AMPUTEE_SUBJECTS]}
 
-    subjects = sorted(per_subject)
-    groups = {"all": subjects,
-              "able-bodied": [s for s in subjects if s not in AMPUTEE_SUBJECTS],
-              "amputee": [s for s in subjects if s in AMPUTEE_SUBJECTS]}
+        models = set()
+        for s, seeds in per_subject.items():
+            for d in seeds.values():
+                for entry in d.get("protocols", {}).values():
+                    models.update("cnn_x" + w for w in (entry.get("cnn") or {}))
+                    if entry.get("snn"):
+                        models.add("snn")
 
-    def collect(group, label, model, width=None):
-        out = []
-        for s in groups[group]:
-            entry = (per_subject[s].get("protocols", {}).get(label) or {})
-            node = entry.get("snn") if model == "snn" else (entry.get("cnn") or {}).get(width)
-            out.append(node.get("mean_active") if node else None)
-        return out
+        def value(d, label, model):
+            entry = d.get("protocols", {}).get(label) or {}
+            node = entry.get("snn") if model == "snn" else \
+                (entry.get("cnn") or {}).get(model.replace("cnn_x", ""))
+            return node.get(args.metric) if node else None
 
-    widths = sorted({w for p in per_subject.values()
-                     for lbl in p.get("protocols", {}).values()
-                     for w in (lbl.get("cnn") or {})}, key=float)
+        def subject_mean(subject, label, model):
+            vals = [value(d, label, model) for d in per_subject[subject].values()]
+            vals = [v for v in vals if v is not None]
+            return st.mean(vals) if vals else None
 
-    print("\n" + "=" * 78)
-    print(f"CROSS-SUBJECT SUMMARY -- {len(subjects)} subject(s): {subjects}")
-    print("=" * 78)
-    if mismatches:
-        print("\n!! PROTOCOL MISMATCH -- these are NOT comparable and are withheld:")
-        for m in mismatches:
-            print("   " + m)
-        print()
-
-    payload = {"subjects": subjects, "protocol_mismatches": mismatches, "groups": {}}
-    for group, members in groups.items():
-        if not members:
-            continue
-        print(f"\n--- {group}  (n={len(members)}: {members}) " + "-" * (36 - len(group)))
-        print(f"{'model':>12} {'STRICT mean R2':>22} {'CALIBRATED mean R2':>24}")
-        rows = {}
-        for model, width in [("snn", None)] + [("cnn", w) for w in widths]:
-            name = "SNN" if model == "snn" else f"CNN x{width}"
-            cells = []
-            for label in ("strict", "calibrated"):
-                mean, sd, n = _mean_sd(collect(group, label, model, width))
-                cells.append(_fmt(mean, sd, n))
-                rows.setdefault(name, {})[label] = {"mean": mean, "sd": sd, "n": n}
-            if mismatches:
-                cells = ["  withheld  ", "   withheld   "]
-            print(f"{name:>12} {cells[0]:>22} {cells[1]:>24}")
-        payload["groups"][group] = {"subjects": members, "rows": rows}
+        title = ("calibrated INPUTS-ONLY (glove-less) -- THE HEADLINE"
+                 if variant == "io" else "calibrated both -- continuity")
+        print("\n" + "=" * 78)
+        print(f"{title}   metric: {args.metric}")
+        print("=" * 78)
+        if mismatches:
+            print("!! PROTOCOL MISMATCH -- rows withheld: " + "; ".join(mismatches))
+        vpayload = {"mismatches": mismatches, "groups": {}}
+        for gname, members in groups.items():
+            if not members:
+                continue
+            n_seeds = {s: len(per_subject[s]) for s in members}
+            print(f"\n--- {gname}  (n={len(members)} subjects: {members}; "
+                  f"seeds/subject: {sorted(set(n_seeds.values()))})")
+            print(f"{'model':>12} {'strict':>15} {'calibrated':>15}")
+            rows = {}
+            for model in sorted(models):
+                cells = []
+                for label in ("strict", "calibrated"):
+                    mean, sd, n = _mean_sd([subject_mean(s, label, model) for s in members])
+                    cells.append("   withheld   " if mismatches else _fmt(mean, sd, n))
+                    rows.setdefault(model, {})[label] = {"mean": mean, "sd": sd, "n": n}
+                print(f"{model:>12} {cells[0]:>15} {cells[1]:>15}")
+            vpayload["groups"][gname] = {"subjects": members, "rows": rows}
+        payload["variants"][variant] = vpayload
 
     print("\n" + "-" * 78)
-    print("  SD is descriptive across subjects, not a significance test.")
-    print("  Amputees (11, 12) are broken out because pooling them with ten")
-    print("  able-bodied subjects hides the comparison a prosthesis depends on.")
-    print("  Energy figures are ESTIMATED from published per-operation constants,")
-    print("  never measured on neuromorphic silicon.")
+    print("  Seeds averaged within subject first; SD is across SUBJECTS, descriptive.")
+    print("  Amputees never pooled with able-bodied. Energy figures elsewhere are")
+    print("  ESTIMATED from published constants, never hardware-measured.")
     print("=" * 78)
 
     out = args.out or (args.results / "summary.json")
     out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     log.info("wrote %s", out)
-    return 1 if mismatches else 0
+    return 1 if any(v["mismatches"] for v in payload["variants"].values()) else 0
 
 
 if __name__ == "__main__":

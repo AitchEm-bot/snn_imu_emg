@@ -83,9 +83,8 @@ V1–V4, which is a complete paper.
       stage 1 dies without the first two
 - [ ] `configs/encoders_f4.yaml` exists ✔ (this commit) — stage 2 must pass it
       via `--encoder-config`
-- [ ] `run_uni.sh`: add 3-seed loop to stage 2, the ×0.10/×0.125/×0.15 CNN
-      widths, stage `c1_controls`, and `--encoder-config` wiring **(not yet
-      done — the script still runs 1 seed, default encoders)**
+- [x] `run_uni.sh`: 3-seed loop, gap widths ×0.10/×0.125/×0.15, stage `c1`
+      (V5 controls), f4 encoder wiring, and both scoring variants per run
 - [ ] set `normalisation.per_subject: true` before stage 5 (`RUNBOOK.md`)
 - [ ] `./scripts/run_uni.sh --dry-run` passes on the target machine
 - [ ] `pytest tests/ -q` — 78 — passes on the target machine (preflight enforces)

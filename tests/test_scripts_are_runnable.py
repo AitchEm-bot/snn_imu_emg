@@ -32,7 +32,7 @@ REQUIRED_FLAGS = {
                         "--no-resume", "--subjects"],
     "04_train_cnn.py": ["--max-windows", "--max-val-windows", "--epochs",
                         "--width-sweep", "--out", "--calibration-repetitions",
-                        "--no-resume", "--subjects"],
+                        "--no-resume", "--subjects", "--seed"],
     "07_ablation_rates.py": ["--arms", "--max-windows", "--max-val-windows",
                              "--epochs", "--seed", "--device", "--out",
                              "--calibration-repetitions", "--no-resume",

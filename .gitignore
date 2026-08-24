@@ -42,6 +42,8 @@ results/probe/*/models/
 results/uni/*/models/
 results/uni/*/*/models/
 results/uni/_queues/
+results/uni/c1/*.pt
+results/uni/c1/*.ckpt
 
 # Sweep model weights: keep the JSON findings and the encoder-config sidecars
 # (provenance), not ~32 MB of checkpoints.

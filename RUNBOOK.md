@@ -23,9 +23,9 @@ reboots or is reclaimed, re-run the same command.
 | | check | why |
 |---|---|---|
 | 1 | `./scripts/run_uni.sh --dry-run` | prints the plan, runs nothing, and fails loudly on missing deps |
-| 2 | `pytest tests/ -q` → **69 passed** | the run script refuses to start if this fails |
+| 2 | `pytest tests/ -q` → **78 passed** | the run script refuses to start if this fails |
 | 3 | `pip install h5py requests ptflops` | **missing right now.** `h5py` reads DB8's MATLAB v7.3 files and `requests` fetches them — without both, stage 1 dies in the first hour |
-| 4 | decide `normalisation.per_subject` | must be `true` for stage 4 (see below) |
+| 4 | decide `normalisation.per_subject` | must be `true` for stage 5 (see below) |
 
 Nothing about the data needs preparing: **no data is committed.** DB8 is a ~36 GB
 public download from `ninapro.hevs.ch`, fetched by stage 1. Only results, configs
@@ -40,12 +40,13 @@ clock on 16 cores:
 
 | stage | what | ~time | why |
 |---|---|---|---|
-| `data` | download + decimate 12 subjects | 5 h | ~36 GB raw → ~4 GB cache |
-| `baseline` | per-subject SNN + CNN, both protocols | 12 h | the n=12 evidence base |
-| `modality` | EMG-only / IMU-only per subject | 4 h | does "EMG is redundant" hold across people? |
-| `pretrain` | cross-subject pretraining, leave-one-out | 10 h | the main accuracy bet |
-| `collect` | aggregate to one table | minutes | mean ± SD, amputees broken out |
-| | **total** | **~33 h** | fits 48 h with margin |
+| `data` | download + decimate 12 subjects | 5 h | ~36 GB raw -> ~4 GB cache |
+| `baseline` | SNN f4@1111 + CNN, **3 seeds each**, both scoring variants, per subject | 16 h | V1-V3: the n=12 evidence base |
+| `modality` | EMG-only / IMU-only / 8-IMU per subject | 5 h | V4: does the sensor finding hold, esp. for amputees |
+| `c1` | 3-arm rate ablation, cross-session, 3 seeds x 4 subjects | 8 h | V5: the controls that were only ever run within-session |
+| `pretrain` | leave-one-subject-out pretraining | 10 h | V6: the accuracy bet |
+| `collect` | aggregate; refuses mismatched protocols | <1 h | mean +/- SD, amputees broken out |
+| | **total** | **~45 h** | **ask for the 96 h slot, or two 48 h slots** |
 
 Run one stage at a time with `--stage baseline`.
 
@@ -56,9 +57,10 @@ calibrated cross-session accuracy by **≤0.08 R²**, and the optimum is **8,000
 independently the largest budget whose 200 ms windows don't overlap at 20 ms
 stride (§A.4). Bigger budgets buy near-duplicate windows at full price.
 
-**No 3-arm rate ablation.** C1 is answered and negative (§5, §A.5). Repeating it
-across 12 subjects would confirm a negative result at the cost of the two things
-one subject genuinely cannot settle.
+**The 3-arm rate ablation is BACK, but only cross-session and only on 4
+subjects** (stage `c1`). The within-session version answered C1 negatively; the
+sweep (A.15) found the opposite sign cross-session, so the controls must be
+re-run under the honest protocol before §5 is quoted (VALIDATION.md V5).
 
 ---
 
@@ -84,7 +86,7 @@ single-threaded and parallelism comes from running many processes.
 
 ---
 
-## ⚠ Stage 4 needs a config change
+## ⚠ Stage 5 (`pretrain`) needs a config change
 
 Cross-subject pretraining pools people into one model. Set:
 
@@ -121,7 +123,7 @@ a complete, publishable result at n=12. `pretrain` is the bet.
 - `results/uni/summary.json` — mean ± SD across subjects, both protocols, both
   architectures, **amputees (11, 12) broken out separately** because pooling them
   with ten able-bodied subjects hides the comparison a prosthesis depends on
-- `results/uni/protocol_s<N>.json` — per subject, both protocols
+- `results/uni/protocol_s<N>.seed<seed>.{io,both}.json` — per subject × seed × calibration variant (io = glove-less headline)
 - `results/uni/s<N>/` — checkpoints and per-run metrics
 - `results/logs/uni/` — every log
 
