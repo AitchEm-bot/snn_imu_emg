@@ -133,6 +133,7 @@ Scale beyond the prototype by editing `configs/data.yaml → scope.subjects`
 
 **All three were re-measured cross-session on 2026-08-21. See `RESULTS.md` §A.**
 **Where this leaves the project, and what to do next: `DIRECTIONS.md`.**
+**The pre-registered final campaign: `VALIDATION.md`.**
 
 | | Claim | Where it is tested | Outcome |
 |---|---|---|---|
