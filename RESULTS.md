@@ -16,7 +16,7 @@
 > | | prior record (§2–§7) | **re-measured (§A)** |
 > |---|---|---|
 > | SNN accuracy | R² 0.8221 *(within-session)* | **0.5544** mean / **0.650** median, calibrated cross-session (quote the median — A.11) |
-> | energy at matched accuracy | 4.4×–5.7× | **no point estimate** — bracket **1.2×–3.3×** on the declared metric (A.14) |
+> | energy at matched accuracy | 4.4×–5.7× | **≈1.8×** — tuned SNN vs CNN ×0.06, matched on the declared metric (A.14–A.15) |
 > | matched CNN | ×0.20 / ×0.25 (23k–32k params) | **×0.06 (4,638 params)** |
 >
 > Every energy figure anywhere in this file is **estimated from published
@@ -406,15 +406,49 @@ What would settle it: train CNN widths in the ×0.10–×0.15 gap, and add seeds
 the SNN. Both are in the university run's remit. Until then the honest line is:
 **"between ~1.2× and ~3.3× at matched median accuracy; not quotable as a point."**
 
-### A.15 Experiment 14 — the SNN sweep, running
+### A.15 Experiment 14 — the SNN sweep, complete
 
-`scripts/run_snn_sweep.sh`. `n_fields` {2, 3, 4, 8} × `base_rate_hz` {74, 148,
-1111} × 3 seeds = 36 runs, budgets as A; `theta_percentile` held at 90 (goes to
-the university run). Results land in `results/probe/snn_sweep/` and will be
-written up as A.15 when complete. A smoke run at `n_fields=2, base 148 Hz` gave
-**1.24 × 10⁵ SynOps/prediction against 1.47 × 10⁶ at the default** — a 12×
-reduction in operation count before any accuracy is known. Whether accuracy
-survives it is the question.
+12 configurations × 3 seeds (`results/probe/snn_sweep/sweep_summary.json`):
+`n_fields` {2, 3, 4, 8} × `base_rate_hz` {74, 148, 1111}, θ held at 90, budgets
+as A. Accuracy is the **inputs-only median** (the declared metric, A.14); energy
+is (SynOps + updates) × 0.9 pJ, estimated.
+
+| config | params | SynOps/pred | nJ | inputs-only median (±SD, 3 seeds) |
+|---|---|---|---|---|
+| f2 @ 74 Hz | 129,298 | 66,424 | **73** | 0.388 ± 0.080 |
+| f2 @ 148 Hz | 129,298 | 123,316 | 136 | 0.494 ± 0.014 |
+| f2 @ 1111 Hz | 129,298 | 434,778 | 505 | 0.619 ± 0.019 |
+| **f4 @ 1111 Hz** | 160,018 | 949,097 | **968** | **0.647 ± 0.020** |
+| f8 @ 74 Hz | 221,458 | 638,483 | 588 | 0.576 ± 0.019 |
+| f8 @ 1111 Hz *(default)* | 221,458 | 1,496,012 | 1,460 | 0.653 ± 0.046 |
+| *(other six configs)* | | | | *0.36–0.53, dominated* |
+
+**What tuning bought: energy, not accuracy.**
+
+- **f4 @ 1111 Hz matches the default's accuracy at 2/3 the energy** (0.647 vs
+  0.653, well inside seed noise; 968 vs 1,460 nJ). Eight receptive fields per
+  IMU channel were never needed; four are free.
+- **f2 @ 1111 Hz** gives up ~0.03 median for **2.9× less energy** (505 nJ).
+- **No configuration raises the ceiling.** Every swept SNN sits at ≤0.65
+  median; CNN ×0.12 reaches **0.768** at 3,720 nJ and stays out of reach.
+- **The base rate matters cross-session.** Dropping to 74 Hz costs ~0.08 median
+  at every `n_fields` — where the within-session C1 ablation (§5) had found 74 Hz
+  *matching* 1111 Hz. The high-rate EMG stream appears to carry information that
+  survives the session change; the within-session verdict on C1's controls does
+  not simply transfer, and re-running the C1 controls cross-session is now
+  warranted before §5 is quoted again.
+
+**C2 under the declared rule (A.14), re-applied once to the tuned SNN:**
+f4 @ 1111 Hz (median 0.6466, 3 seeds) vs CNN ×0.06 (0.6513, one seed) — gap
+**0.0047, inside the 0.02 gate.** Energy 968 vs 1,756 nJ →
+
+> **≈ 1.8× at matched median accuracy** — the first C2 figure produced by the
+> declared metric with a matched pair actually inside the gate. Caveats: the CNN
+> side is one seed; the SNN still needs 34× the parameters (160,018 vs 4,638);
+> and the CNN can buy accuracy (0.768) that no swept SNN reaches at any price.
+
+**Still unswept:** SNN hidden-layer sizes (capacity) and θ. The comparison is
+now fair on the encoder and clock axes; capacity remains the CNN-only sweep.
 
 ---
 

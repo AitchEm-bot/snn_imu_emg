@@ -1,0 +1,42 @@
+clock:
+  strategy: phase_accumulator
+  base_rate_hz: 74
+  lcm_max_ticks: 200000
+  resample_common:
+    target_rate_hz: 1111
+delta:
+  applies_to:
+  - emg
+  bipolar: true
+  theta_mode: percentile
+  theta_percentile: 90
+  theta_fixed: null
+  target_firing_rate_hz: 50
+  refractory_ticks: 1
+  sweep_percentiles:
+  - 70
+  - 80
+  - 85
+  - 90
+  - 95
+  - 98
+rate:
+  applies_to:
+  - acc
+  - gyro
+  - mag
+  n_fields: 3
+  field_layout: gaussian
+  field_sigma_frac: 0.15
+  range_percentiles:
+  - 1
+  - 99
+  max_rate_hz: 148
+  min_rate_hz: 0
+temporal:
+  applies_to: []
+  window_ticks: 16
+  invert: true
+ablation:
+  swap_encoders: false
+  single_modality: null

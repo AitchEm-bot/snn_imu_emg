@@ -1,0 +1,99 @@
+{
+  "protocols": {
+    "strict": {
+      "split_protocol": {
+        "kind": "held-out acquisition (cross-session), no recalibration",
+        "test_acquisitions": [
+          3
+        ],
+        "val_repetitions": [
+          9,
+          10
+        ],
+        "calibration_repetitions": [],
+        "calibrate_targets": null,
+        "channels": null,
+        "n_windows_available": {
+          "train": 93180,
+          "val": 21951,
+          "test": 13218,
+          "calibration": 0
+        },
+        "n_windows_used": {
+          "train": 4000,
+          "val": 500,
+          "test": 13218,
+          "calibration": 0
+        },
+        "budgets": {
+          "train": 4000,
+          "val": 500,
+          "test": null
+        },
+        "subjects": [
+          1
+        ],
+        "normalisation": "pooled"
+      },
+      "cnn": {},
+      "snn": {
+        "mean_active": -0.10353595205243543,
+        "median_per_dof": 0.45102061619943873,
+        "worst_dof": -7.57928546689017,
+        "n_dofs_above_half": 7,
+        "rmse_mean": 0.756053127459902
+      }
+    },
+    "calibrated": {
+      "split_protocol": {
+        "kind": "held-out acquisition, recalibrated on a held-out slice of it",
+        "test_acquisitions": [
+          3
+        ],
+        "val_repetitions": [
+          9,
+          10
+        ],
+        "calibration_repetitions": [
+          1
+        ],
+        "calibrate_targets": false,
+        "channels": null,
+        "n_windows_available": {
+          "train": 93180,
+          "val": 21951,
+          "test": 5642,
+          "calibration": 7576
+        },
+        "n_windows_used": {
+          "train": 4000,
+          "val": 500,
+          "test": 5642,
+          "calibration": 7576
+        },
+        "budgets": {
+          "train": 4000,
+          "val": 500,
+          "test": null
+        },
+        "subjects": [
+          1
+        ],
+        "normalisation": "pooled"
+      },
+      "cnn": {},
+      "snn": {
+        "mean_active": 0.22807354672512814,
+        "median_per_dof": 0.6911386266663251,
+        "worst_dof": -5.533303333830845,
+        "n_dofs_above_half": 13,
+        "rmse_mean": 0.6537596546900147
+      }
+    }
+  },
+  "max_windows": 4000,
+  "calibration_repetitions": [
+    1
+  ],
+  "calibrate_targets": false
+}

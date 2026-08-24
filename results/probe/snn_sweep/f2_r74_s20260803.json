@@ -1,0 +1,94 @@
+{
+  "phase_accumulator": {
+    "duty_cycles": {
+      "emg": 1.0,
+      "acc": 1.0,
+      "gyro": 1.0,
+      "mag": 1.0
+    },
+    "n_ticks": 15,
+    "base_rate_hz": 74,
+    "test_mean_r2": 0.3901522047964273,
+    "hidden_synops_per_prediction": 44418.79227224388,
+    "encoder_synops_per_prediction": 24222.04891882311,
+    "total_synops_per_prediction": 68640.841191067,
+    "neuron_updates_per_prediction": 14880.0,
+    "n_predictions": 5642,
+    "n_parameters": 129298,
+    "seed": 20260803,
+    "device": "cpu",
+    "max_windows": 4000,
+    "split_protocol": {
+      "kind": "held-out acquisition, recalibrated on a held-out slice of it",
+      "test_acquisitions": [
+        3
+      ],
+      "val_repetitions": [
+        9,
+        10
+      ],
+      "calibration_repetitions": [
+        1
+      ],
+      "calibrate_targets": true,
+      "channels": null,
+      "n_windows_available": {
+        "train": 93181,
+        "val": 21951,
+        "test": 5642,
+        "calibration": 7576
+      },
+      "n_windows_used": {
+        "train": 4000,
+        "val": 500,
+        "test": 5642,
+        "calibration": 7576
+      },
+      "budgets": {
+        "train": 4000,
+        "val": 500,
+        "test": null
+      },
+      "subjects": [
+        1
+      ],
+      "normalisation": "pooled"
+    },
+    "epochs_requested": 60,
+    "encoder_overrides": {
+      "n_fields": 2,
+      "theta_percentile": null,
+      "base_rate_hz": 74
+    },
+    "epochs_run": 34,
+    "best_val_r2": 0.8333359773383652,
+    "n_windows": {
+      "train": 4000,
+      "val": 500,
+      "test": 5642,
+      "calibration": 7576
+    },
+    "test_r2_per_dof": [
+      0.4796959611259213,
+      0.08639332686298962,
+      0.21118380454021368,
+      0.5885953502150492,
+      0.5493878195496507,
+      0.24166193909570677,
+      0.5875560197163385,
+      0.2846672580991032,
+      0.15106139992852197,
+      0.6769772979218455,
+      0.5946341062402826,
+      0.3977093815289342,
+      0.6408702773434363,
+      0.6032174521899643,
+      -0.27446739077969484,
+      0.5420883735161208,
+      0.6278517562261203,
+      0.03365555301518808
+    ],
+    "test_worst_dof_r2": -0.27446739077969484,
+    "test_rmse_mean": 0.9029980720128938
+  }
+}

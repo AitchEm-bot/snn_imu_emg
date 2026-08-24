@@ -137,7 +137,7 @@ Scale beyond the prototype by editing `configs/data.yaml → scope.subjects`
 | | Claim | Where it is tested | Outcome |
 |---|---|---|---|
 | **C1** | Modality-specific encoders reconcile mismatched rates | `07_ablation_rates.py` | **NOT SUPPORTED** |
-| **C2** | Lower energy than standard AI | `06_energy_latency_report.py` | **no point estimate** — on the declared metric no CNN is inside the gate; bracket **1.2×–3.3×** (was 4.4×–5.7× under a broken split) |
+| **C2** | Lower energy than standard AI | `06_energy_latency_report.py` | **≈1.8×** at matched median accuracy, after tuning the SNN (was 4.4×–5.7× under a broken split; see RESULTS.md A.14–A.15) |
 | **C3** | Lower latency | `metrics/latency.py` | **NOT SUPPORTED** — 200 ms both |
 | — | *the goal: higher accuracy AND lower energy* | — | **NOT ACHIEVED** |
 
