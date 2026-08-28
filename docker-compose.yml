@@ -1,0 +1,37 @@
+# The university run in a container. See RUNBOOK.md "Docker".
+#
+#   docker compose build                         # once (~5 min, ~1.5 GB image)
+#   docker compose run --rm sie --dry-run        # plan + preflight, nothing runs
+#   docker compose up -d                         # the whole campaign, detached
+#   docker compose logs -f                       # watch it
+#   docker compose run --rm sie --stage energy   # one stage
+#   SIE_SUBJECTS="1 2" docker compose up -d      # any knob, same names as the script
+#
+# data/ and results/ live on the HOST as bind mounts: stop, rebuild or reboot
+# and the download and every per-epoch checkpoint survive; run_uni.sh resumes
+# from them. Docker Desktop users: give the VM ALL cores and most of the RAM in
+# Settings > Resources, or the run is throttled to whatever the default is.
+services:
+  sie:
+    build: .
+    image: snn-imu-emg:uni
+    volumes:
+      - ./data:/app/data
+      - ./results:/app/results
+    environment:
+      SIE_SUBJECTS: ${SIE_SUBJECTS:-1 2 3 4 5 6 7 8 9 10 11 12}
+      SIE_C1_SUBJECTS: ${SIE_C1_SUBJECTS:-1 2 11 12}
+      SIE_SEEDS: ${SIE_SEEDS:-20260801 20260802 20260803}
+      SIE_WINDOWS: ${SIE_WINDOWS:-8000}
+      SIE_EPOCHS: ${SIE_EPOCHS:-60}
+      SIE_CNN_EPOCHS: ${SIE_CNN_EPOCHS:-12}
+      SIE_CNN_WIDTHS: ${SIE_CNN_WIDTHS:-0.06 0.1 0.125 0.15 0.25 0.5}
+      SIE_JOBS: ${SIE_JOBS:-}
+      SIE_CORES: ${SIE_CORES:-}
+    # tini as PID 1, so `docker compose stop` reaches every worker and the
+    # per-epoch checkpoints are the only thing lost.
+    init: true
+    # NOT `always`/`unless-stopped`: the script exits 0 once every stage is
+    # complete, and a restart policy would then loop it forever. After a host
+    # reboot, run `docker compose up -d` again -- it resumes where it stopped.
+    restart: "no"

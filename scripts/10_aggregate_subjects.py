@@ -1,25 +1,44 @@
 #!/usr/bin/env python
-"""Aggregate the validation campaign across subjects, seeds and protocols.
+"""Aggregate the validation campaign into the FACTOR TABLE that answers the RQ.
 
     python scripts/10_aggregate_subjects.py --results results/uni
 
-Reads the per-(subject, seed, variant) files stage 2b writes:
+THE RESEARCH QUESTION (VALIDATION.md section 0):
 
-    protocol_s<subject>.seed<seed>.<variant>.json     variant in {io, both}
+    Which design factors govern the accuracy and estimated energy cost of
+    EMG+IMU finger-kinematics regression when it must generalise across
+    sessions -- and does a spiking architecture change the trade-off between
+    them?
 
-and reduces them in the pre-registered order (VALIDATION.md section 2): median
-per-DOF R2 is the metric; seeds are averaged within a subject first, then
-subjects are summarised as mean +/- SD across people; the "io"
-(calibrated-inputs-only) variant is the HEADLINE and "both" is continuity.
-Legacy single-file names (protocol_s<subject>.json) are still accepted so a
-partial old-style run can be read.
+One block per factor, each read from what run_uni.sh writes:
 
-Three refusals, deliberate:
-  * numbers from different split protocols are never averaged -- mismatches are
-    listed and the affected rows withheld;
+    protocol       V1     protocol_s<S>.seed<SD>.{io,both}.json   (+ within-session
+                          val R2 from s<S>/{snn,cnn}_s<SD>/*_training.json)
+    architecture   V2 V3  the same scores + energy_s<S>.seed<SD>.json
+    sensors        V4     s<S>/<arm>/protocol.{io,both}.json vs the stage-2 CNN
+    encoding       V5     c1/s<S>_<arm>_<SD>.json (07: SynOps, calibrated-both)
+                          + c1/s<S>_<arm>_<SD>.io.json (09: inputs-only)
+    training_data  V6     pretrain_hold<S>/protocol.{io,both}.json vs the
+                          subject's own stage-2 SNN
+
+Pre-registered reductions (VALIDATION.md section 2), applied identically to
+every factor:
+  * metric = MEDIAN per-DOF R2 (the mean is carried in summary.json, never
+    headlined);
+  * calibrated INPUTS-ONLY ("io") is the headline; calibrated-both and strict
+    are reported alongside;
+  * seeds are averaged within a subject FIRST, then subjects are summarised as
+    mean +/- SD across people, n printed on every row;
+  * an energy ratio is quoted only between models within |delta median| <= 0.02;
+    otherwise the two neighbouring widths are reported as a BRACKET;
   * amputees (DB8 subjects 11, 12) are never pooled with able-bodied subjects;
-  * n is printed on every row, because a mean over whichever three subjects
-    happened to finish is not a cohort result.
+  * numbers from different split protocols are never averaged -- mismatches are
+    listed and the affected rows withheld (exit status 1).
+
+A factor whose stage has not run prints "not run" and is absent from
+summary.json; partial stages are reported with the n they have. Every energy
+figure is an ESTIMATE from published per-operation constants (configs/
+energy.yaml), never a hardware measurement.
 """
 from __future__ import annotations
 
@@ -30,16 +49,55 @@ import re
 import statistics as st
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 log = logging.getLogger("aggregate")
 
+RQ = ("Which design factors govern the accuracy and estimated energy cost of "
+      "EMG+IMU finger-kinematics regression when it must generalise across "
+      "sessions -- and does a spiking architecture change the trade-off between "
+      "them?")
+FACTORS = (
+    ("protocol", "evaluation protocol & calibration", "V1"),
+    ("architecture", "architecture: spiking vs conventional", "V2 V3"),
+    ("sensors", "sensor set", "V4"),
+    ("encoding", "temporal encoding / clock", "V5"),
+    ("training_data", "training data: cross-subject", "V6"),
+)
 AMPUTEE_SUBJECTS = {11, 12}          # DB8: 1-10 able-bodied, 11-12 transradial
-PATTERNS = (re.compile(r"protocol_s(\d+)\.seed(\d+)\.(io|both)\.json$"),
-            re.compile(r"protocol_s(\d+)\.json$"))
+GATE = 0.02                          # energy.yaml fairness.max_r2_gap
+MULTIRATE_ARM = "phase_accumulator"  # the multi-rate arm the C1 controls are against
+HEADLINE = "io"
+
+PROTO_RE = re.compile(r"protocol_s(\d+)\.seed(\d+)\.(io|both)\.json$")
+LEGACY_RE = re.compile(r"protocol_s(\d+)\.json$")
+ENERGY_RE = re.compile(r"energy_s(\d+)\.seed(\d+)\.json$")
+C1_RE = re.compile(r"s(\d+)_([a-z_]+)_(\d+)\.json$")
+C1_IO_RE = re.compile(r"s(\d+)_([a-z_]+)_(\d+)\.io\.json$")
+
+
+# ----------------------------------------------------------------- helpers
+def _jload(path: Path):
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def _clean(values):
+    return [v for v in values if v is not None]
+
+
+def _mean(values):
+    values = _clean(values)
+    return st.mean(values) if values else None
+
+
+def _median(values):
+    values = _clean(values)
+    return float(st.median(values)) if values else None
 
 
 def _mean_sd(values):
-    values = [v for v in values if v is not None]
+    values = _clean(values)
     if not values:
         return None, None, 0
     if len(values) == 1:
@@ -47,117 +105,561 @@ def _mean_sd(values):
     return st.mean(values), st.stdev(values), len(values)
 
 
-def _fmt(mean, sd, n):
+def _fmt(mean, sd=None, n=0, width=7, prec=4):
     if mean is None:
-        return "      --      "
+        return f"{'--':>{width}}       "
     if sd is None:
-        return f"{mean:>7.4f}  (n=1)"
-    return f"{mean:>7.4f} +/-{sd:.3f}"
+        return f"{mean:>{width}.{prec}f}  (n=1) "
+    return f"{mean:>{width}.{prec}f} +/-{sd:.3f}"
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--results", type=Path, default=ROOT / "results" / "uni")
-    ap.add_argument("--metric", choices=["median_per_dof", "mean_active"],
-                    default="median_per_dof",
-                    help="pre-registered: median_per_dof (VALIDATION.md section 2)")
-    ap.add_argument("--out", type=Path, default=None)
-    args = ap.parse_args()
-    logging.basicConfig(level=logging.INFO, format="%(levelname)-7s %(message)s")
+def _fmt_e(pj):
+    return "     --" if pj is None else f"{pj / 1000:7.0f}"
 
-    # data[variant][subject][seed] = payload
-    data: dict = {"io": {}, "both": {}}
-    for f in sorted(args.results.glob("protocol_s*.json")):
-        m = PATTERNS[0].search(f.name)
+
+def _groups(subjects):
+    subjects = sorted(subjects)
+    return {"able-bodied": [s for s in subjects if s not in AMPUTEE_SUBJECTS],
+            "amputee": [s for s in subjects if s in AMPUTEE_SUBJECTS]}
+
+
+def _group_stats(per_subject: dict):
+    """{subject: value} -> {group: {"mean", "sd", "n", "subjects"}}"""
+    out = {}
+    for g, members in _groups(per_subject).items():
+        if not members:
+            continue
+        mean, sd, n = _mean_sd([per_subject[s] for s in members])
+        out[g] = {"mean": mean, "sd": sd, "n": n, "subjects": members}
+    return out
+
+
+def _seed_mean(per_seed: dict, key):
+    """per_seed: {seed: payload}; key: callable payload -> value or None."""
+    return _mean([key(p) for p in per_seed.values()])
+
+
+def _score(entry, model, metric):
+    """A scripts/09 protocol entry -> the model's score, or None."""
+    if not entry:
+        return None
+    node = entry.get("snn") if model == "snn" else \
+        (entry.get("cnn") or {}).get(model.replace("cnn_x", ""))
+    return node.get(metric) if node else None
+
+
+# ----------------------------------------------------------------- loaders
+def load_protocol(results: Path):
+    """protocol_s<S>.seed<SD>.<variant>.json -> data[variant][subject][seed]."""
+    data = {"io": {}, "both": {}}
+    for f in sorted(results.glob("protocol_s*.json")):
+        m = PROTO_RE.search(f.name)
         if m:
-            subject, seed, variant = int(m.group(1)), int(m.group(2)), m.group(3)
-        elif PATTERNS[1].search(f.name):
-            subject, seed, variant = int(PATTERNS[1].search(f.name).group(1)), 0, "both"
+            s, sd, v = int(m.group(1)), int(m.group(2)), m.group(3)
+        elif LEGACY_RE.search(f.name):
+            s, sd, v = int(LEGACY_RE.search(f.name).group(1)), 0, "both"
         else:
             continue
-        data[variant].setdefault(subject, {})[seed] = json.loads(f.read_text(encoding="utf-8"))
-    if not any(data.values()):
-        log.error("no protocol_s* files under %s -- has stage 2b run?", args.results)
-        return 1
+        data[v].setdefault(s, {})[sd] = _jload(f)
+    return data
 
-    payload = {"metric": args.metric, "variants": {}}
+
+def protocol_mismatches(per_subject: dict):
+    seen = {}
+    for seeds in per_subject.values():
+        for d in seeds.values():
+            for label, entry in d.get("protocols", {}).items():
+                sp = entry.get("split_protocol") or {}
+                key = (label, tuple(sp.get("test_acquisitions") or ()),
+                       tuple(sp.get("val_repetitions") or ()),
+                       tuple(sp.get("calibration_repetitions") or ()),
+                       sp.get("calibrate_targets"))
+                seen.setdefault(label, set()).add(key)
+    return [f"{label}: {len(keys)} distinct protocols"
+            for label, keys in seen.items() if len(keys) > 1]
+
+
+def load_within_session(results: Path):
+    """Best val R2 (same sessions as training, early-stopping selected) from the
+    stage-2 training files -> within[subject][seed] = {"snn": v, "cnn": {w: v}}."""
+    within = {}
+    for f in sorted(results.glob("s*/*_s*/*_training.json")):
+        ms = re.fullmatch(r"s(\d+)", f.parts[-3])
+        md = re.fullmatch(r"(snn|cnn)_s(\d+)", f.parts[-2])
+        if not (ms and md):
+            continue
+        s, kind, sd = int(ms.group(1)), md.group(1), int(md.group(2))
+        payload = _jload(f)
+        slot = within.setdefault(s, {}).setdefault(sd, {})
+        if kind == "snn":
+            slot["snn"] = payload.get("best_val_r2")
+        else:
+            slot["cnn"] = {w: v.get("best_val_r2") for w, v in payload.items()
+                           if not w.startswith("__") and isinstance(v, dict)}
+    return within
+
+
+def load_energy(results: Path):
+    """energy_s<S>.seed<SD>.json (scripts/06) -> energy[subject][seed]."""
+    energy = {}
+    for f in sorted(results.glob("energy_s*.seed*.json")):
+        m = ENERGY_RE.search(f.name)
+        if not m:
+            continue
+        p = _jload(f)
+        snn = p.get("snn") or {}
+        energy.setdefault(int(m.group(1)), {})[int(m.group(2))] = {
+            "snn_pj": snn.get("energy_pj_per_prediction_45nm"),
+            "snn_synops": snn.get("total_synops_per_prediction"),
+            "cnn_pj": {str(e["cnn_width"]): e.get("cnn_energy_pj_45nm")
+                       for e in p.get("comparisons", [])},
+            "counted_whole_test_set": snn.get("counted_whole_test_set"),
+        }
+    return energy
+
+
+def load_modality(results: Path):
+    """s<S>/<arm>/protocol.<variant>.json -> mod[subject][arm][variant]."""
+    mod = {}
+    for f in sorted(results.glob("s*/*/protocol.*.json")):
+        ms = re.fullmatch(r"s(\d+)", f.parts[-3])
+        mv = re.fullmatch(r"protocol\.(io|both)\.json", f.name)
+        arm = f.parts[-2]
+        if not (ms and mv) or re.fullmatch(r"(snn|cnn)_s\d+", arm):
+            continue
+        mod.setdefault(int(ms.group(1)), {}).setdefault(arm, {})[mv.group(1)] = _jload(f)
+    return mod
+
+
+def load_c1(results: Path, e_ac_pj: float, e_upd_pj: float):
+    """c1/s<S>_<arm>_<SD>.json (07) + .io.json (09) -> c1[subject][arm][seed]."""
+    c1 = {}
+    d = results / "c1"
+    if not d.is_dir():
+        return c1
+    for f in sorted(d.glob("s*_*.json")):
+        m_io = C1_IO_RE.fullmatch(f.name)
+        m = None if m_io else C1_RE.fullmatch(f.name)
+        if m_io:
+            s, arm, sd = int(m_io.group(1)), m_io.group(2), int(m_io.group(3))
+            p = _jload(f).get("protocols", {})
+            slot = c1.setdefault(s, {}).setdefault(arm, {}).setdefault(sd, {})
+            slot["io"] = (p.get("calibrated") or {}).get("snn")
+            slot["strict"] = (p.get("strict") or {}).get("snn")
+        elif m:
+            s, arm, sd = int(m.group(1)), m.group(2), int(m.group(3))
+            p = (_jload(f) or {}).get(arm) or {}
+            if not p or "error" in p:
+                continue
+            per_dof = p.get("test_r2_per_dof") or []
+            slot = c1.setdefault(s, {}).setdefault(arm, {}).setdefault(sd, {})
+            slot["both"] = {"mean_active": p.get("test_mean_r2"),
+                            "median_per_dof": _median(per_dof)}
+            slot["energy_pj"] = (float(p["total_synops_per_prediction"]) * e_ac_pj
+                                 + float(p["neuron_updates_per_prediction"]) * e_upd_pj)
+            slot["synops"] = p.get("total_synops_per_prediction")
+            slot["base_rate_hz"] = p.get("base_rate_hz")
+    return c1
+
+
+def load_pretrain(results: Path):
+    """pretrain_hold<S>/protocol.<variant>.json -> pre[subject][variant]."""
+    pre = {}
+    for d in sorted(results.glob("pretrain_hold*")):
+        m = re.fullmatch(r"pretrain_hold(\d+)", d.name)
+        if not (m and d.is_dir()):
+            continue
+        for v in ("io", "both"):
+            f = d / f"protocol.{v}.json"
+            if f.exists():
+                p = _jload(f).get("protocols", {})
+                pre.setdefault(int(m.group(1)), {})[v] = {
+                    "calibrated": (p.get("calibrated") or {}).get("snn"),
+                    "strict": (p.get("strict") or {}).get("snn")}
+    return pre
+
+
+# ----------------------------------------------------------------- factors
+def factor_protocol(proto, within, metric):
+    """V1: the three protocol levels per model, per group."""
+    out = {"variants": {}, "within_session_note":
+           "val R2 on the training sessions, mean over active DOFs, selected by "
+           "early stopping -- slightly optimistic; the contrast is what matters"}
     for variant in ("io", "both"):
-        per_subject = data[variant]
+        per_subject = proto[variant]
         if not per_subject:
             continue
-        # protocol comparability across everything in this variant
-        seen = {}
-        for s, seeds in per_subject.items():
-            for sd, d in seeds.items():
-                for label, entry in d.get("protocols", {}).items():
-                    sp = entry.get("split_protocol") or {}
-                    key = (label, tuple(sp.get("test_acquisitions") or ()),
-                           tuple(sp.get("val_repetitions") or ()),
-                           tuple(sp.get("calibration_repetitions") or ()),
-                           sp.get("calibrate_targets"))
-                    seen.setdefault(label, set()).add(key)
-        mismatches = [f"{label}: {len(keys)} distinct protocols"
-                      for label, keys in seen.items() if len(keys) > 1]
-
-        subjects = sorted(per_subject)
-        groups = {"able-bodied": [s for s in subjects if s not in AMPUTEE_SUBJECTS],
-                  "amputee": [s for s in subjects if s in AMPUTEE_SUBJECTS]}
-
+        mism = protocol_mismatches(per_subject)
         models = set()
-        for s, seeds in per_subject.items():
+        for seeds in per_subject.values():
             for d in seeds.values():
                 for entry in d.get("protocols", {}).values():
                     models.update("cnn_x" + w for w in (entry.get("cnn") or {}))
                     if entry.get("snn"):
                         models.add("snn")
+        rows = {}
+        for model in sorted(models):
+            row = {}
+            for label in ("strict", "calibrated"):
+                vals = {s: _seed_mean(seeds, lambda p: _score(
+                    p.get("protocols", {}).get(label), model, metric))
+                        for s, seeds in per_subject.items()}
+                row[label] = _group_stats(vals)
+            # within-session val from the training files, seed-averaged
+            wvals = {}
+            for s in per_subject:
+                per_seed = within.get(s, {})
+                if model == "snn":
+                    wvals[s] = _mean([p.get("snn") for p in per_seed.values()])
+                else:
+                    w = model.replace("cnn_x", "")
+                    wvals[s] = _mean([(p.get("cnn") or {}).get(w) for p in per_seed.values()])
+            row["within_session_val"] = _group_stats(wvals)
+            rows[model] = row
+        out["variants"][variant] = {"mismatches": mism, "rows": rows,
+                                    "subjects": sorted(per_subject),
+                                    "seeds_per_subject": {s: len(v) for s, v in per_subject.items()}}
+    return out
 
-        def value(d, label, model):
-            entry = d.get("protocols", {}).get(label) or {}
-            node = entry.get("snn") if model == "snn" else \
-                (entry.get("cnn") or {}).get(model.replace("cnn_x", ""))
-            return node.get(args.metric) if node else None
 
-        def subject_mean(subject, label, model):
-            vals = [value(d, label, model) for d in per_subject[subject].values()]
-            vals = [v for v in vals if v is not None]
-            return st.mean(vals) if vals else None
-
-        title = ("calibrated INPUTS-ONLY (glove-less) -- THE HEADLINE"
-                 if variant == "io" else "calibrated both -- continuity")
-        print("\n" + "=" * 78)
-        print(f"{title}   metric: {args.metric}")
-        print("=" * 78)
-        if mismatches:
-            print("!! PROTOCOL MISMATCH -- rows withheld: " + "; ".join(mismatches))
-        vpayload = {"mismatches": mismatches, "groups": {}}
-        for gname, members in groups.items():
-            if not members:
+def factor_architecture(proto, energy, metric):
+    """V2 (matched-pair energy ratio, gate 0.02, bracket rule) and V3 (ceiling),
+    per subject on seed-averaged inputs-only medians, then across subjects."""
+    per_subject = proto[HEADLINE]
+    if not per_subject or not energy:
+        return None
+    subjects = {}
+    for s, seeds in per_subject.items():
+        cal = lambda p, m: _score(p.get("protocols", {}).get("calibrated"), m, metric)
+        snn_acc = _seed_mean(seeds, lambda p: cal(p, "snn"))
+        widths = sorted({w for p in seeds.values()
+                         for w in ((p.get("protocols", {}).get("calibrated") or {}).get("cnn") or {})},
+                        key=float)
+        e_seeds = energy.get(s, {})
+        snn_pj = _mean([e["snn_pj"] for e in e_seeds.values()])
+        rows = []
+        for w in widths:
+            acc = _seed_mean(seeds, lambda p, w=w: cal(p, "cnn_x" + w))
+            pj = _mean([(e["cnn_pj"] or {}).get(w) for e in e_seeds.values()])
+            if acc is None or snn_acc is None:
                 continue
-            n_seeds = {s: len(per_subject[s]) for s in members}
-            print(f"\n--- {gname}  (n={len(members)} subjects: {members}; "
-                  f"seeds/subject: {sorted(set(n_seeds.values()))})")
-            print(f"{'model':>12} {'strict':>15} {'calibrated':>15}")
-            rows = {}
-            for model in sorted(models):
-                cells = []
-                for label in ("strict", "calibrated"):
-                    mean, sd, n = _mean_sd([subject_mean(s, label, model) for s in members])
-                    cells.append("   withheld   " if mismatches else _fmt(mean, sd, n))
-                    rows.setdefault(model, {})[label] = {"mean": mean, "sd": sd, "n": n}
-                print(f"{model:>12} {cells[0]:>15} {cells[1]:>15}")
-            vpayload["groups"][gname] = {"subjects": members, "rows": rows}
-        payload["variants"][variant] = vpayload
+            rows.append({"width": w, "score": acc, "gap": acc - snn_acc, "energy_pj": pj,
+                         "ratio": (pj / snn_pj) if (pj is not None and snn_pj) else None})
+        inside = [r for r in rows if abs(r["gap"]) <= GATE and r["ratio"] is not None]
+        below = [r for r in rows if r["gap"] < -GATE]
+        above = [r for r in rows if r["gap"] > GATE]
+        if inside:
+            best = min(inside, key=lambda r: abs(r["gap"]))
+            verdict = {"matched": True, "width": best["width"], "ratio": best["ratio"],
+                       "gap": best["gap"]}
+        else:
+            verdict = {"matched": False,
+                       "bracket": {"below": max(below, key=lambda r: r["score"]) if below else None,
+                                   "above": min(above, key=lambda r: r["score"]) if above else None}}
+        best_cnn = max((r["score"] for r in rows), default=None)
+        subjects[s] = {"snn_score": snn_acc, "snn_energy_pj": snn_pj,
+                       "n_seeds_scored": len(seeds), "n_seeds_energy": len(e_seeds),
+                       "rows": rows, "verdict": verdict,
+                       "ceiling_gap": (best_cnn - snn_acc) if (best_cnn is not None and snn_acc is not None) else None,
+                       "snn_within_gate_of_best_cnn": (best_cnn is not None and snn_acc is not None
+                                                      and best_cnn - snn_acc <= GATE)}
+    groups = {}
+    for g, members in _groups(subjects).items():
+        if not members:
+            continue
+        ratios = [subjects[s]["verdict"]["ratio"] for s in members if subjects[s]["verdict"]["matched"]]
+        ceil = {s: subjects[s]["ceiling_gap"] for s in members}
+        groups[g] = {"subjects": members,
+                     "n_matched": len(ratios), "n_bracketed": len(members) - len(ratios),
+                     "ratio_median": _median(ratios),
+                     "ratio_min": min(ratios) if ratios else None,
+                     "ratio_max": max(ratios) if ratios else None,
+                     "ceiling_gap": _group_stats(ceil).get(g),
+                     "n_snn_reaches_cnn": sum(subjects[s]["snn_within_gate_of_best_cnn"] for s in members),
+                     "snn_energy_pj": _group_stats({s: subjects[s]["snn_energy_pj"] for s in members}).get(g)}
+    return {"gate": GATE, "protocol": "calibrated_inputs_only", "metric": metric,
+            "subjects": subjects, "groups": groups}
 
-    print("\n" + "-" * 78)
-    print("  Seeds averaged within subject first; SD is across SUBJECTS, descriptive.")
-    print("  Amputees never pooled with able-bodied. Energy figures elsewhere are")
-    print("  ESTIMATED from published constants, never hardware-measured.")
+
+def factor_sensors(proto, mod, metric):
+    """V4: each sensor arm's CNN vs the full-sensor stage-2 CNN (seed-averaged),
+    per width, per subject; grouped, amputees apart."""
+    if not mod:
+        return None
+    out = {"variants": {}}
+    for variant in ("io", "both"):
+        full = proto.get(variant, {})
+        arms = sorted({a for arms in mod.values() for a in arms})
+        table = {}
+        for arm in arms:
+            widths = sorted({w for s in mod for w in
+                             (((mod[s].get(arm, {}).get(variant) or {}).get("protocols", {})
+                               .get("calibrated") or {}).get("cnn") or {})}, key=float)
+            for w in widths:
+                delta, arm_abs, full_abs = {}, {}, {}
+                for s in mod:
+                    p = mod[s].get(arm, {}).get(variant)
+                    if not p:
+                        continue
+                    a = _score(p.get("protocols", {}).get("calibrated"), "cnn_x" + w, metric)
+                    f = _seed_mean(full.get(s, {}), lambda q: _score(
+                        q.get("protocols", {}).get("calibrated"), "cnn_x" + w, metric))
+                    arm_abs[s] = a
+                    if a is not None and f is not None:
+                        full_abs[s] = f
+                        delta[s] = a - f
+                table.setdefault(arm, {})[w] = {"arm": _group_stats(arm_abs),
+                                                "full": _group_stats(full_abs),
+                                                "delta": _group_stats(delta),
+                                                "per_subject_delta": delta}
+        out["variants"][variant] = table
+    return out
+
+
+def factor_encoding(c1, metric):
+    """V5: the three C1 arms cross-session -- accuracy (inputs-only headline,
+    calibrated-both alongside) and estimated energy, each vs the multi-rate arm."""
+    if not c1:
+        return None
+    arms = sorted({a for arms in c1.values() for a in arms})
+    per = {}      # arm -> subject -> {"io", "both", "energy_pj"}
+    for s, by_arm in c1.items():
+        for arm, seeds in by_arm.items():
+            per.setdefault(arm, {})[s] = {
+                "io": _mean([(p.get("io") or {}).get(metric) for p in seeds.values()]),
+                "both": _mean([(p.get("both") or {}).get(metric) for p in seeds.values()]),
+                "energy_pj": _mean([p.get("energy_pj") for p in seeds.values()]),
+                "n_seeds": len(seeds)}
+    table = {}
+    for arm in arms:
+        row = {k: _group_stats({s: v[k] for s, v in per[arm].items()})
+               for k in ("io", "both", "energy_pj")}
+        if arm != MULTIRATE_ARM and MULTIRATE_ARM in per:
+            for k in ("io", "both", "energy_pj"):
+                d = {s: per[arm][s][k] - per[MULTIRATE_ARM][s][k]
+                     for s in per[arm] if s in per[MULTIRATE_ARM]
+                     and per[arm][s][k] is not None and per[MULTIRATE_ARM][s][k] is not None}
+                row["delta_vs_multirate_" + k] = _group_stats(d)
+        row["n_seeds"] = {s: v["n_seeds"] for s, v in per[arm].items()}
+        table[arm] = row
+    return {"reference_arm": MULTIRATE_ARM, "arms": table,
+            "energy_note": "SynOps x E_AC + neuron updates x E_update, 45 nm constants "
+                           "(configs/energy.yaml); estimated, never measured"}
+
+
+def factor_training_data(proto, pre, metric):
+    """V6: leave-one-subject-out SNN scored zero-shot on the held-out person vs
+    that person's own per-subject SNN (stage 2, seed-averaged)."""
+    if not pre:
+        return None
+    out = {"variants": {}}
+    for variant in ("io", "both"):
+        loso, own, delta = {}, {}, {}
+        for s, v in pre.items():
+            p = v.get(variant)
+            if not p:
+                continue
+            l = (p.get("calibrated") or {}).get(metric)
+            o = _seed_mean(proto.get(variant, {}).get(s, {}), lambda q: _score(
+                q.get("protocols", {}).get("calibrated"), "snn", metric))
+            loso[s] = l
+            if l is not None and o is not None:
+                own[s] = o
+                delta[s] = l - o
+        if loso:
+            out["variants"][variant] = {"loso": _group_stats(loso), "own": _group_stats(own),
+                                        "delta": _group_stats(delta),
+                                        "per_subject": {s: {"loso": loso.get(s), "own": own.get(s),
+                                                            "delta": delta.get(s)} for s in loso}}
+    return out if out["variants"] else None
+
+
+# ---------------------------------------------------------------- printing
+def _hdr(title):
+    print("\n" + "=" * 78)
+    print(title)
     print("=" * 78)
 
-    out = args.out or (args.results / "summary.json")
-    out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
+def _gline(label, stats, energy=False):
+    cells = []
+    for g in ("able-bodied", "amputee"):
+        st_ = (stats or {}).get(g)
+        if not st_:
+            cells.append(f"{'--':>22}")
+        elif energy:
+            cells.append(f"{_fmt_e(st_['mean']):>7} nJ  n={st_['n']:<2}      ")
+        else:
+            cells.append(f"{_fmt(st_['mean'], st_['sd'], st_['n'])} n={st_['n']:<2}")
+    print(f"{label:<28} {cells[0]}   {cells[1]}")
+
+
+def print_protocol(f, metric):
+    _hdr("FACTOR 1  evaluation protocol & calibration  (V1)      metric: " + metric)
+    for variant, block in f["variants"].items():
+        tag = "calibrated INPUTS-ONLY (glove-less) -- THE HEADLINE" if variant == HEADLINE \
+            else "calibrated both -- continuity"
+        print(f"\n--- {tag}   subjects {block['subjects']}   seeds/subject "
+              f"{sorted(set(block['seeds_per_subject'].values()))}")
+        if block["mismatches"]:
+            print("!! PROTOCOL MISMATCH -- rows withheld: " + "; ".join(block["mismatches"]))
+            continue
+        print(f"{'':28} {'able-bodied':>22}   {'amputee':>22}")
+        for model, row in block["rows"].items():
+            _gline(f"{model}  within-session*", row["within_session_val"])
+            _gline(f"{'':10}strict", row["strict"])
+            _gline(f"{'':10}calibrated", row["calibrated"])
+    print("\n  * " + f["within_session_note"])
+
+
+def print_architecture(f):
+    _hdr(f"FACTOR 2  architecture: spiking vs conventional  (V2 V3)   gate |d| <= {f['gate']}, "
+         f"{f['protocol']}")
+    for s, e in sorted(f["subjects"].items()):
+        v = e["verdict"]
+        tag = "amputee" if s in AMPUTEE_SUBJECTS else "able-bodied"
+        print(f"\n  subject {s:<2} ({tag})  SNN {e['snn_score']:.4f}  {_fmt_e(e['snn_energy_pj'])} nJ"
+              f"   seeds scored {e['n_seeds_scored']}, energy {e['n_seeds_energy']}"
+              f"   ceiling gap {e['ceiling_gap']:+.4f}" if e["ceiling_gap"] is not None else
+              f"\n  subject {s:<2} ({tag})  SNN {e['snn_score']}")
+        for r in e["rows"]:
+            mark = "IN" if abs(r["gap"]) <= f["gate"] else ""
+            ratio = f"{r['ratio']:5.2f}x" if r["ratio"] is not None else "   -- "
+            print(f"      CNN x{r['width']:<6} {r['score']:.4f} {r['gap']:+.4f} "
+                  f"{_fmt_e(r['energy_pj'])} nJ {ratio}  {mark}")
+        if v["matched"]:
+            print(f"      -> MATCHED at x{v['width']} (gap {v['gap']:+.4f}): "
+                  f"CNN/SNN energy {v['ratio']:.2f}x")
+        else:
+            b = v["bracket"]
+            lo = f"x{b['below']['width']} ({b['below']['score']:.3f}, {b['below']['ratio']:.2f}x)" \
+                if b["below"] and b["below"]["ratio"] is not None else "none"
+            hi = f"x{b['above']['width']} ({b['above']['score']:.3f}, {b['above']['ratio']:.2f}x)" \
+                if b["above"] and b["above"]["ratio"] is not None else "none"
+            print(f"      -> NO CNN inside the gate: BRACKET below {lo} / above {hi}; no ratio quoted")
+    print()
+    for g, gs in f["groups"].items():
+        rm = f"{gs['ratio_median']:.2f}x" if gs["ratio_median"] is not None else "--"
+        rng = (f"[{gs['ratio_min']:.2f}, {gs['ratio_max']:.2f}]"
+               if gs["ratio_min"] is not None else "")
+        cg = gs["ceiling_gap"]
+        print(f"  {g:<12} n={len(gs['subjects'])}: matched {gs['n_matched']}, bracketed "
+              f"{gs['n_bracketed']}; ratio median {rm} {rng}; ceiling gap "
+              f"{_fmt(cg['mean'], cg['sd'], cg['n']) if cg else '--'}; SNN reaches best CNN "
+              f"in {gs['n_snn_reaches_cnn']}/{len(gs['subjects'])} subjects")
+
+
+def print_sensors(f):
+    _hdr("FACTOR 3  sensor set  (V4)    CNN, arm minus full-sensor CNN, same width")
+    for variant, table in f["variants"].items():
+        tag = "INPUTS-ONLY -- headline" if variant == HEADLINE else "both -- continuity"
+        print(f"\n--- {tag}")
+        print(f"{'':28} {'able-bodied':>22}   {'amputee':>22}")
+        for arm, by_w in table.items():
+            for w, cell in by_w.items():
+                _gline(f"{arm} x{w}  delta", cell["delta"])
+                _gline(f"{'':12}arm abs", cell["arm"])
+
+
+def print_encoding(f):
+    _hdr(f"FACTOR 4  temporal encoding / clock  (V5)    vs {f['reference_arm']} (multi-rate)")
+    print(f"{'':28} {'able-bodied':>22}   {'amputee':>22}")
+    for arm, row in f["arms"].items():
+        _gline(f"{arm}  io", row["io"])
+        _gline(f"{'':10}both", row["both"])
+        _gline(f"{'':10}energy", row["energy_pj"], energy=True)
+        if "delta_vs_multirate_io" in row:
+            _gline(f"{'':10}d io vs multirate", row["delta_vs_multirate_io"])
+            _gline(f"{'':10}d energy", row["delta_vs_multirate_energy_pj"], energy=True)
+    print("\n  " + f["energy_note"])
+
+
+def print_training_data(f):
+    _hdr("FACTOR 5  training data: cross-subject  (V6)   LOSO zero-shot SNN minus own SNN")
+    for variant, block in f["variants"].items():
+        tag = "INPUTS-ONLY -- headline" if variant == HEADLINE else "both -- continuity"
+        print(f"\n--- {tag}")
+        print(f"{'':28} {'able-bodied':>22}   {'amputee':>22}")
+        _gline("LOSO (other subjects)", block["loso"])
+        _gline("own per-subject SNN", block["own"])
+        _gline("delta", block["delta"])
+
+
+# -------------------------------------------------------------------- main
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--results", type=Path, default=ROOT / "results" / "uni")
+    ap.add_argument("--metric", choices=["median_per_dof", "mean_active"],
+                    default="median_per_dof",
+                    help="pre-registered: median_per_dof (VALIDATION.md section 2)")
+    ap.add_argument("--energy-config", type=Path, default=ROOT / "configs" / "energy.yaml")
+    ap.add_argument("--out", type=Path, default=None)
+    args = ap.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(levelname)-7s %(message)s")
+    results = Path(args.results)
+    metric = args.metric
+
+    e_cfg = yaml.safe_load(args.energy_config.read_text(encoding="utf-8"))
+    cmos = e_cfg.get("cmos_45nm") or {}
+    e_ac, e_upd = float(cmos.get("e_ac_pj", 0.9)), float(cmos.get("e_neuron_update_pj", 0.9))
+
+    proto = load_protocol(results)
+    within = load_within_session(results)
+    energy = load_energy(results)
+    mod = load_modality(results)
+    c1 = load_c1(results, e_ac, e_upd)
+    pre = load_pretrain(results)
+    if not any(proto.values()) and not mod and not c1 and not pre:
+        log.error("nothing under %s -- has run_uni.sh run?", results)
+        return 1
+
+    factors = {
+        "protocol": factor_protocol(proto, within, metric) if any(proto.values()) else None,
+        "architecture": factor_architecture(proto, energy, metric),
+        "sensors": factor_sensors(proto, mod, metric),
+        "encoding": factor_encoding(c1, metric),
+        "training_data": factor_training_data(proto, pre, metric),
+    }
+
+    print("=" * 78)
+    print("RQ: " + RQ)
+    print("=" * 78)
+    printers = {"protocol": print_protocol, "architecture": print_architecture,
+                "sensors": print_sensors, "encoding": print_encoding,
+                "training_data": print_training_data}
+    for key, name, claims in FACTORS:
+        f = factors.get(key)
+        if f is None:
+            _hdr(f"FACTOR {[k for k, _, _ in FACTORS].index(key) + 1}  {name}  ({claims})")
+            print("  not run")
+            continue
+        if key == "protocol":
+            printers[key](f, metric)
+        else:
+            printers[key](f)
+
+    mismatches = [m for f in ([factors["protocol"]] if factors["protocol"] else [])
+                  for v in f["variants"].values() for m in v["mismatches"]]
+    print("\n" + "-" * 78)
+    print("  Seeds averaged within subject first; SD is across SUBJECTS, descriptive.")
+    print("  Amputees never pooled with able-bodied. Every energy figure is ESTIMATED")
+    print("  from published per-operation constants, never hardware-measured.")
+    if mismatches:
+        print("  !! protocol mismatches present -- affected rows withheld, exit status 1")
+    print("=" * 78)
+
+    payload = {"research_question": RQ, "metric": metric, "headline_variant": HEADLINE,
+               "rules": {"gate": GATE, "seeds_averaged_within_subject_first": True,
+                         "amputees_pooled": False, "energy": "estimated, not hardware-measured"},
+               "factors": {k: v for k, v in factors.items() if v is not None},
+               "not_run": [k for k, v in factors.items() if v is None],
+               "mismatches": mismatches}
+    out = args.out or (results / "summary.json")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
     log.info("wrote %s", out)
-    return 1 if any(v["mismatches"] for v in payload["variants"].values()) else 0
+    return 1 if mismatches else 0
 
 
 if __name__ == "__main__":

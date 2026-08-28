@@ -24,23 +24,32 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = sorted((ROOT / "scripts").glob("*.py"))
 
-# Flags run_ablation_sweep.sh / run_probe.sh / RESULTS.md section 10 depend on.
+# Flags run_uni.sh (and the probe launchers) pass. Every stage of the university
+# run is a line in this table.
 # A silently renamed flag fails the same way a syntax error does, just later.
 REQUIRED_FLAGS = {
     "03_train_snn.py": ["--max-windows", "--max-val-windows", "--max-test-windows",
                         "--epochs", "--seed", "--out", "--calibration-repetitions",
-                        "--no-resume", "--subjects"],
+                        "--no-resume", "--subjects", "--data-config",
+                        "--encoder-config", "--device"],
     "04_train_cnn.py": ["--max-windows", "--max-val-windows", "--epochs",
                         "--width-sweep", "--out", "--calibration-repetitions",
-                        "--no-resume", "--subjects", "--seed"],
+                        "--no-resume", "--subjects", "--seed", "--data-config",
+                        "--encoder-config"],
+    "06_energy_latency_report.py": ["--subjects", "--encoder-config", "--snn-dir",
+                                    "--cnn-dir", "--calibration-repetitions",
+                                    "--max-windows", "--max-val-windows",
+                                    "--timing-batches", "--timing-warmup", "--out"],
     "07_ablation_rates.py": ["--arms", "--max-windows", "--max-val-windows",
                              "--epochs", "--seed", "--device", "--out",
                              "--calibration-repetitions", "--no-resume",
-                             "--subjects"],
+                             "--subjects", "--encoder-config", "--n-fields",
+                             "--save-model"],
     "09_protocol_comparison.py": ["--cnn-models", "--snn-checkpoint",
                                   "--max-windows", "--calibration-repetitions",
-                                  "--out", "--subjects"],
-    "10_aggregate_subjects.py": ["--results", "--out"],
+                                  "--out", "--subjects", "--data-config",
+                                  "--encoder-config", "--no-calibrate-targets"],
+    "10_aggregate_subjects.py": ["--results", "--out", "--metric"],
 }
 
 

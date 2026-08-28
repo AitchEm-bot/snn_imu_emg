@@ -43,8 +43,16 @@ fi
 # sixteen, 34 on an RTX 4060. Throughput is therefore flat in thread count and
 # linear in PROCESS count -- so every worker is single-threaded and parallelism
 # comes from running many of them. More cores buy breadth, never a faster run.
+#
+# GNU nproc HONOURS OMP_NUM_THREADS. Every worker sets it to 1, the Docker image
+# sets it globally, and a shell that inherits it would count one core and run
+# the whole campaign serially (~500 h instead of ~46). Found in the container
+# dry-run; ask with the OMP variables unset, and never trust nproc bare.
 detect_cores () {
-  if command -v nproc >/dev/null 2>&1; then nproc
+  if command -v nproc >/dev/null 2>&1; then
+    env -u OMP_NUM_THREADS -u OMP_THREAD_LIMIT nproc
+  elif "$PY" -c "import os; print(len(os.sched_getaffinity(0)))" 2>/dev/null; then
+    :
   elif [ -r /proc/cpuinfo ]; then grep -c ^processor /proc/cpuinfo
   else "$PY" -c "import os; print(os.cpu_count() or 4)"
   fi
@@ -121,6 +129,14 @@ preflight () {
   echo "ROOT   $ROOT"
   echo "PY     $PY  ($("$PY" -c 'import sys;print(sys.version.split()[0])'))"
   echo "CORES  $CORES   JOBS $JOBS"
+  if [ "$JOBS" -le 1 ] && [ "$CORES" -ge 4 ]; then
+    echo "WARNING: JOBS=$JOBS on $CORES cores -- the campaign would run serially." >&2
+    echo "         Set SIE_JOBS explicitly (e.g. SIE_JOBS=$((CORES - 2)))." >&2
+  fi
+  if [ "$CORES" -le 2 ]; then
+    echo "WARNING: only $CORES core(s) visible. Inside Docker Desktop, raise the" >&2
+    echo "         CPU allocation in Settings > Resources, or set SIE_CORES." >&2
+  fi
   check_deps "$need_data" || exit 1
   if "$PY" -m pytest "$ROOT/tests" -q >/dev/null 2>&1; then
     echo "tests  pass"

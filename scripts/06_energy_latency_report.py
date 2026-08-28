@@ -44,6 +44,15 @@ def main() -> int:
     ap.add_argument("--encoder-config", type=Path, default=ROOT / "configs" / "encoders.yaml")
     ap.add_argument("--energy-config", type=Path, default=ROOT / "configs" / "energy.yaml")
     ap.add_argument("--results", type=Path, default=ROOT / "results")
+    ap.add_argument("--snn-dir", type=Path, default=None,
+                    help="directory holding snn_training.json and models/snn.pt "
+                         "(default: --results). run_uni.sh trains the SNN and the "
+                         "CNN of one (subject, seed) into sibling directories.")
+    ap.add_argument("--cnn-dir", type=Path, default=None,
+                    help="directory holding cnn_training.json and models/cnn_x*.pt "
+                         "(default: --results)")
+    ap.add_argument("--out", type=Path, default=None,
+                    help="where to write the report (default: <results>/energy_latency.json)")
     ap.add_argument("--cache-dir", type=Path, default=ROOT / "data" / "interim")
     ap.add_argument("--max-windows", type=int, default=1000,
                     help="training window budget; sets the encoder calibration (default 1000)")
@@ -102,8 +111,11 @@ def main() -> int:
             args.calibration_repetitions)
     encoder_cfg = yaml.safe_load(args.encoder_config.read_text(encoding="utf-8"))
     results_dir = Path(args.results)
+    snn_dir = Path(args.snn_dir) if args.snn_dir is not None else results_dir
+    cnn_dir = Path(args.cnn_dir) if args.cnn_dir is not None else results_dir
+    out_path = Path(args.out) if args.out is not None else results_dir / "energy_latency.json"
 
-    snn_ckpt = results_dir / "models" / "snn.pt"
+    snn_ckpt = snn_dir / "models" / "snn.pt"
     if not snn_ckpt.exists():
         log.error("no trained SNN -- run scripts/03_train_snn.py")
         return 1
@@ -193,13 +205,13 @@ def main() -> int:
     # ---------------------------------------------------------------- CNN MACs
     cnn_results = {}
     cnn_models = {}
-    cnn_json = results_dir / "cnn_training.json"
+    cnn_json = cnn_dir / "cnn_training.json"
     cnn_trained = json.loads(cnn_json.read_text(encoding="utf-8")) if cnn_json.exists() else {}
     # Dunder keys are file-level metadata (e.g. __split_protocol__), not widths.
     cnn_meta = {k: v for k, v in cnn_trained.items() if k.startswith("__")}
     cnn_trained = {k: v for k, v in cnn_trained.items() if not k.startswith("__")}
     for width_key, payload in cnn_trained.items():
-        ckpt = torch.load(results_dir / "models" / f"cnn_x{width_key}.pt",
+        ckpt = torch.load(cnn_dir / "models" / f"cnn_x{width_key}.pt",
                           map_location="cpu", weights_only=False)
         cnn = Conv1dBaseline(ckpt["config"], width_multiplier=float(width_key))
         # The TRAINED weights, not a fresh init: this same instance is timed below,
@@ -225,8 +237,8 @@ def main() -> int:
 
     snn_r2 = snn_state.get("test_r2")
     snn_training = {}
-    if (results_dir / "snn_training.json").exists():
-        snn_training = json.loads((results_dir / "snn_training.json").read_text(encoding="utf-8"))
+    if (snn_dir / "snn_training.json").exists():
+        snn_training = json.loads((snn_dir / "snn_training.json").read_text(encoding="utf-8"))
     if snn_r2 is None:
         snn_r2 = snn_training["test"]["mean_r2_active_dofs"]
 
@@ -499,9 +511,9 @@ def main() -> int:
         comparisons.append(entry)
     payload["comparisons"] = comparisons
 
-    Path(results_dir).mkdir(parents=True, exist_ok=True)
-    (results_dir / "energy_latency.json").write_text(
-        json.dumps(payload, indent=2, default=str), encoding="utf-8")
+    payload["sources"] = {"snn_dir": str(snn_dir), "cnn_dir": str(cnn_dir)}
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
 
     print()
     print("=" * 78)

@@ -1,0 +1,18 @@
+# Docker build context: code, configs, tests, docs. Never data or results --
+# both are bind-mounted at run time (docker-compose.yml) so they outlive the
+# container and the 36 GB download is done once.
+.git
+.gitattributes
+data/
+results/
+.venv*/
+venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+notebooks/
+paper/
+.vscode/
+.idea/

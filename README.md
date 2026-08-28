@@ -8,16 +8,35 @@ latency against a conventional CNN under Lava neuromorphic simulation.
 three separable claims, and the full explanation of SynOps-based energy
 estimation.
 
-> **⚠ The reported numbers are stale.** They were measured under a train/test
-> split that has since been removed as a bug: it held out repetitions rather than
-> sessions, so acquisition 3 — DB8's designated holdout — was trained on, and the
-> reported accuracy is a *within-session* score. The code now holds out A3 as
-> whole-session test, per `configs/data.yaml`. Nothing in `RESULTS.md` has been
-> re-measured yet. See `RESULTS.md §1.1`.
+**Research question** (`VALIDATION.md` §0): *Which design factors govern the
+accuracy and estimated energy cost of EMG+IMU finger-kinematics regression when
+it must generalise across sessions — and does a spiking architecture change the
+trade-off between them?* Every experiment varies one factor and reads accuracy
+and energy; the final campaign that answers it at n = 12 is one command,
+natively or in Docker (`RUNBOOK.md`).
+
+> **⚠ `RESULTS.md` §1–10 are within-session numbers, superseded by §A.** They
+> were measured under a split that held out repetitions rather than sessions, so
+> acquisition 3 — DB8's designated holdout — was trained on. Everything from §A
+> on holds A3 out as a whole session and re-calibrates on its first repetition
+> (`configs/data.yaml`). The headline claim did not survive the re-measurement;
+> what did is in `RESULTS.md` §7 and `EXPERIMENTS.md`.
 
 ---
 
 ## Setup
+
+### Docker — the university run
+
+```bash
+docker compose build                      # once; runs the test suite inside the image
+docker compose run --rm sie --dry-run     # plan + preflight, nothing runs
+docker compose up -d && docker compose logs -f
+```
+
+CPU-only image pinned to the versions the results were produced with;
+`data/` and `results/` are bind-mounted so nothing lives in the container.
+Everything else in this section is the native path. Details: `RUNBOOK.md`.
 
 ### Python 3.11 runs everything except the Loihi simulation
 
@@ -213,26 +232,22 @@ raw → 345 MB decimated cache).
 | `03_train_snn.py` | works — **0.5544** calibrated cross-session (0.822 was within-session) |
 | `04_train_cnn.py` | works — 13 widths; the only matched point is **x0.06** (4,638 params) |
 | `05_run_lava_sim.py` | **works** — fixed-point equivalence PASSES (rel diff 0.0015) |
-| `06_energy_latency_report.py` | works — **1.22x** at matched accuracy cross-session (§A.3) |
+| `06_energy_latency_report.py` | works — **≈1.8×** at matched median accuracy after the fair SNN sweep (§A.15; 1.22× before it, §A.3) |
 | `07_ablation_rates.py` | **run to completion**, 3 arms x 3 seeds — **C1 not supported** |
 | `08_aggregate_ablation.py` | works — per-arm mean±std, verdict, figure |
-| `tests/` | **78 passing** |
+| `10_aggregate_subjects.py` | works — the factor table, tested on a synthetic results tree |
+| `tests/` | **98 passing** |
 
-**All rows above pre-date the split fix** and are pending re-run under the
-held-out-acquisition protocol. Under the current split the budgets are per-split
-(`--max-windows` is the *training* budget; `--max-val-windows`,
-`--max-test-windows` cap the others), and test is the whole of A3 — 13,218
-windows — unless capped.
+Per-split budgets: `--max-windows` is the *training* budget; `--max-val-windows`
+and `--max-test-windows` cap the others; test is the whole of A3 unless capped
+(13,218 windows strict; rep 2 only under calibration).
 
-The SNN converged at 45 epochs (val R² ~0.851, test 0.822). **Three** CNN widths
-land inside the 0.02 fairness limit, and the SNN sits *between* two of them —
-x0.20 at 0.8163 (gap 0.0058) and x0.25 at 0.8280 (gap 0.0059). Because those gaps
-differ by 0.0001, the accuracy-matched answer is a **bracket, 4.4x–5.7x**, not a
-point; quoting either end alone selects a number rather than reports one.
-
-`RESULTS.md §3` gives the four caveats that bound it. The unmatched comparisons
-would have given 14x, 39x or 121x, and the gate exists to stop any of those
-becoming the headline.
+**Where the numbers stand** (subject 1, cross-session, calibrated): the SNN's
+ceiling is ~0.65 median R² against the CNN's 0.77; at matched median accuracy
+the SNN is ≈1.8× cheaper (estimated); the IMU carries the signal and EMG adds
+~0.02; calibration on a few seconds of the new session is worth more than any
+architectural choice. `RESULTS.md` §7 is the claim table; `VALIDATION.md`
+pre-registers how each claim is settled at n = 12.
 
 **Every energy figure is an estimate** from operation counts × published
 per-operation constants. No neuromorphic silicon was used. The counts are now
