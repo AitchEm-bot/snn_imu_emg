@@ -111,8 +111,12 @@ reported as such.
 
 ## 3. The run
 
-`./scripts/run_uni.sh` is the vehicle, natively or as `docker compose up -d`
-(see `RUNBOOK.md`). One stage per factor, ~16 cores assumed:
+`./scripts/run_uni.sh` is the vehicle — natively or as `docker compose up -d`
+(see `RUNBOOK.md`), or wrapped for Google Colab by `scripts/run_colab.sh`
+(see `COLAB.md`; Drive-backed persistence, same stages, same rules — the
+university machine fell through, so Colab is the currently planned vehicle).
+One stage per factor, ~16 cores assumed (Colab's ~8 roughly doubles the wall
+clock; `COLAB.md` §5 has the re-costed table):
 
 | stage | factor | claims | ~h |
 |---|---|---|---|
@@ -140,13 +144,17 @@ V1–V4, which is a complete paper.
 - [x] `h5py requests ptflops` installed in the dev venv
 - [x] Docker image builds, runs the suite inside, and `run_uni.sh` is its
       entrypoint (`Dockerfile`, `docker-compose.yml`)
-- [ ] on the university machine: `docker compose build && docker compose run --rm sie --dry-run`
-      (or natively: `pip install -r requirements.txt && ./scripts/run_uni.sh --dry-run`)
-- [ ] uni box: disable sleep (`powercfg /change standby-timeout-ac 0` on
-      Windows); this cost two days on the laptop
-- [ ] Docker Desktop (if that is what the box runs): give the VM all cores and
-      most of the RAM in Settings → Resources, or `nproc` inside the container
-      under-reports and `SIE_JOBS` is too small
+- [x] Colab path: `scripts/run_colab.sh` (Drive restore + periodic sync +
+      environment snapshots), `scripts/colab_setup.sh` (pinned installs + suite),
+      `notebooks/colab_campaign.ipynb`, and `COLAB.md` for the researcher
+      running it; `scripts/11_figures.py` draws the pre-registered figures from
+      `summary.json` (collect stage runs it; tested on the synthetic tree)
+- [ ] on the machine that runs it — Colab: run notebook cells 1–4 and confirm
+      the dry-run prints ~8 cores (COLAB.md §3); a dedicated box: `docker
+      compose build && docker compose run --rm sie --dry-run` (RUNBOOK.md)
+- [ ] dedicated box only: disable sleep (`powercfg /change standby-timeout-ac 0`
+      on Windows; cost two days on the laptop); Docker Desktop: give the VM all
+      cores/RAM or `SIE_JOBS` follows an under-reported `nproc`
 - [ ] confirm core count → `SIE_JOBS`; more cores = more parallel runs, never a
       faster single run; a GPU buys nothing (measured)
 

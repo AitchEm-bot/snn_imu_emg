@@ -1,8 +1,13 @@
-# Runbook — the university machine
+# Runbook — a dedicated machine
 
 Everything needed to go from a clean checkout to the factor table that answers
 the research question (`VALIDATION.md` §0), on a machine you have for 48–96
 hours and cannot come back to.
+
+> **Running on Google Colab instead?** That is the currently planned vehicle
+> (the university machine fell through) — use **`COLAB.md`**, which wraps the
+> same stages with Drive-backed persistence. This runbook remains the
+> reference for any dedicated Linux/Windows box.
 
 **One command runs the whole campaign.** Two ways to issue it:
 
@@ -31,7 +36,7 @@ machine reboots or is reclaimed, issue the same command again.
 |---|---|---|
 | 1 | `docker compose build` succeeds | the build runs `pytest tests` inside the image; a red suite never becomes an image |
 | 2 | `docker compose run --rm sie --dry-run` | prints every stage's pending job count and fails loudly on missing deps; runs nothing |
-| 3 | natively: `pytest tests/ -q` → **98 passed** | the run script refuses to start if this fails |
+| 3 | natively: `pytest tests/ -q` → **106 passed** | the run script refuses to start if this fails |
 | 4 | natively: `pip install -r requirements.txt` includes `h5py requests` | `h5py` reads DB8's MATLAB v7.3 files and `requests` fetches them — without both, stage 1 dies in the first hour (the image has them) |
 
 Nothing about the data needs preparing: **no data is committed.** DB8 is a ~36 GB

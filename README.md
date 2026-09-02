@@ -13,7 +13,8 @@ accuracy and estimated energy cost of EMG+IMU finger-kinematics regression when
 it must generalise across sessions — and does a spiking architecture change the
 trade-off between them?* Every experiment varies one factor and reads accuracy
 and energy; the final campaign that answers it at n = 12 is one command,
-natively or in Docker (`RUNBOOK.md`).
+natively or in Docker (`RUNBOOK.md`), or notebook-driven on Google Colab with
+Drive-backed checkpointing (`COLAB.md` — the currently planned vehicle).
 
 > **⚠ `RESULTS.md` §1–10 are within-session numbers, superseded by §A.** They
 > were measured under a split that held out repetitions rather than sessions, so
@@ -26,7 +27,14 @@ natively or in Docker (`RUNBOOK.md`).
 
 ## Setup
 
-### Docker — the university run
+### Google Colab — the validation campaign
+
+Open `notebooks/colab_campaign.ipynb` on Colab (Pro, **CPU high-RAM** runtime)
+and follow `COLAB.md`: Google Drive is the persistent disk, results sync every
+10 minutes, every stage resumes after a disconnect. Written to be run by
+someone who does not own the code.
+
+### Docker — the same campaign on a dedicated box
 
 ```bash
 docker compose build                      # once; runs the test suite inside the image
@@ -236,7 +244,8 @@ raw → 345 MB decimated cache).
 | `07_ablation_rates.py` | **run to completion**, 3 arms x 3 seeds — **C1 not supported** |
 | `08_aggregate_ablation.py` | works — per-arm mean±std, verdict, figure |
 | `10_aggregate_subjects.py` | works — the factor table, tested on a synthetic results tree |
-| `tests/` | **98 passing** |
+| `11_figures.py` | works — the five pre-registered figures from `summary.json`, sha-stamped, tested |
+| `tests/` | **106 passing** |
 
 Per-split budgets: `--max-windows` is the *training* budget; `--max-val-windows`
 and `--max-test-windows` cap the others; test is the whole of A3 unless capped

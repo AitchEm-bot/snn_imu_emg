@@ -23,7 +23,7 @@
 #   modality  sensor set                         V4      s<S>/<arm>/protocol.{io,both}.json
 #   c1        temporal encoding / clock          V5      c1/s<S>_<arm>_<SD>.{json,io.json}
 #   pretrain  training data (cross-subject)      V6      pretrain_hold<S>/protocol.{io,both}.json
-#   collect   the factor table                   all     summary.json
+#   collect   the factor table + figures         all     summary.json, figures/
 #
 # The pre-registered rules (VALIDATION.md section 2) are wired in here rather
 # than remembered: median-vs-mean is a REPORTING rule (scripts/10), the SNN
@@ -299,6 +299,10 @@ if want collect; then
   echo; echo "### STAGE 7: the factor table (refuses mismatched protocols; amputees broken out)"
   maybe "\"$PY\" \"$ROOT/scripts/10_aggregate_subjects.py\" --results \"$OUT\" \
         --out \"$OUT/summary.json\" 2>&1 | tee \"$LOGS/aggregate.log\""
+  # The pre-registered figures, drawn from summary.json only (COLAB.md section 8).
+  # Non-fatal: a figure failure must never mask the factor table's exit status.
+  maybe "\"$PY\" \"$ROOT/scripts/11_figures.py\" --summary \"$OUT/summary.json\" \
+        --out \"$OUT/figures\" 2>&1 | tee \"$LOGS/figures.log\" || true"
 fi
 
 echo; echo "=============================================================="

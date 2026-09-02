@@ -50,6 +50,7 @@ REQUIRED_FLAGS = {
                                   "--out", "--subjects", "--data-config",
                                   "--encoder-config", "--no-calibrate-targets"],
     "10_aggregate_subjects.py": ["--results", "--out", "--metric"],
+    "11_figures.py": ["--summary", "--out", "--dpi"],
 }
 
 
