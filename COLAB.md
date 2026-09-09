@@ -5,6 +5,12 @@ you need is in this file or one click away from it. The university machine fell
 through, so Colab (ideally **Colab Pro**) is the vehicle; the science is
 unchanged — the same pre-registered campaign, the same one command per stage.
 
+> **Using an AI assistant to help you run this?** Give it **`OPERATOR.md`** —
+> paste the whole file into the chat before asking anything. It carries the
+> same rules and procedures as this guide, written as directives an AI can
+> follow, including what it must refuse to do and when it must stop and ask
+> Hani.
+
 ---
 
 ## 1. What this campaign is, in five minutes
@@ -41,6 +47,8 @@ Where things are documented:
 |---|---|
 | `VALIDATION.md` | **the contract**: the RQ, claims V1–V6, the frozen rules (§2) — read §0–§2 once |
 | `COLAB.md` | this file — how to run it on Colab, audit it, and report it |
+| `OPERATOR.md` | the same rules as an AI-assistant briefing — paste it whole into any AI chat helping with the run |
+| `ANOMALIES.md` | the incident log (currently: subject 5's shipped NaN) and the entry template |
 | `RUNBOOK.md` | the same campaign on a dedicated machine / Docker (reference) |
 | `RESULTS.md` §A | the n=1 measurements the expected ranges below come from |
 | `EXPERIMENTS.md` | one-line history of every experiment so far |

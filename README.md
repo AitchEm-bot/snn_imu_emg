@@ -32,7 +32,8 @@ Drive-backed checkpointing (`COLAB.md` — the currently planned vehicle).
 Open `notebooks/colab_campaign.ipynb` on Colab (Pro, **CPU high-RAM** runtime)
 and follow `COLAB.md`: Google Drive is the persistent disk, results sync every
 10 minutes, every stage resumes after a disconnect. Written to be run by
-someone who does not own the code.
+someone who does not own the code. If an AI assistant is helping with the run,
+hand it `OPERATOR.md` — the same rules as a self-contained AI briefing.
 
 ### Docker — the same campaign on a dedicated box
 
