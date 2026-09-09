@@ -45,6 +45,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import re
 import statistics as st
 from pathlib import Path
@@ -82,8 +83,25 @@ def _jload(path: Path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
+# Non-finite values are DROPPED AND COUNTED, never averaged: statistics.median
+# sorts, NaN breaks the ordering, and the "median" of a list containing NaN is
+# an arbitrary element -- a poisoned subject would corrupt the other subjects'
+# aggregate with no NaN visible in the output (subject 5, 2026-09). A non-zero
+# count is reported, lands in summary.json, and fails the run like a protocol
+# mismatch does.
+NON_FINITE_DROPPED = {"count": 0}
+
+
 def _clean(values):
-    return [v for v in values if v is not None]
+    out = []
+    for v in values:
+        if v is None:
+            continue
+        if isinstance(v, float) and not math.isfinite(v):
+            NON_FINITE_DROPPED["count"] += 1
+            continue
+        out.append(v)
+    return out
 
 
 def _mean(values):
@@ -647,6 +665,10 @@ def main() -> int:
     print("  from published per-operation constants, never hardware-measured.")
     if mismatches:
         print("  !! protocol mismatches present -- affected rows withheld, exit status 1")
+    if NON_FINITE_DROPPED["count"]:
+        print(f"  !! {NON_FINITE_DROPPED['count']} non-finite value(s) dropped from the")
+        print("     aggregation -- a result file upstream is corrupt (NaN/-inf). Find and")
+        print("     regenerate it before trusting this table; exit status 1.")
     print("=" * 78)
 
     payload = {"research_question": RQ, "metric": metric, "headline_variant": HEADLINE,
@@ -654,12 +676,13 @@ def main() -> int:
                          "amputees_pooled": False, "energy": "estimated, not hardware-measured"},
                "factors": {k: v for k, v in factors.items() if v is not None},
                "not_run": [k for k, v in factors.items() if v is None],
-               "mismatches": mismatches}
+               "mismatches": mismatches,
+               "non_finite_dropped": NON_FINITE_DROPPED["count"]}
     out = args.out or (results / "summary.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
     log.info("wrote %s", out)
-    return 1 if mismatches else 0
+    return 1 if (mismatches or NON_FINITE_DROPPED["count"]) else 0
 
 
 if __name__ == "__main__":

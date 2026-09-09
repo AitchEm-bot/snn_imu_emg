@@ -70,15 +70,27 @@ run_queue () {
   queue="$1"; label="${2:-queue}"
   total=$(grep -cve '^[[:space:]]*$' "$queue" || true)
   echo "[$label] $total job(s), $JOBS at a time, $CORES cores detected"
+  # Exit codes are collected, not assumed. Subject 5 (2026-09) crashed the
+  # same six scoring jobs on every re-run while this function reported
+  # "all finished" -- a queue that cannot fail hides exactly the runs that
+  # need a human. Failed commands land in <queue>.failed and the caller
+  # gets a non-zero return.
+  fails="$queue.failed"; : > "$fails"
   n=0
   while IFS= read -r cmd; do
     [ -z "${cmd// }" ] && continue
     n=$((n + 1))
     while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do wait -n 2>/dev/null || sleep 5; done
     echo "[$label] ($n/$total) $cmd"
-    eval "$cmd" &
+    ( eval "$cmd" || echo "$cmd" >> "$fails" ) &
   done < "$queue"
   wait
+  nf=$(grep -cve '^[[:space:]]*$' "$fails" || true)
+  if [ "${nf:-0}" -gt 0 ]; then
+    echo "[$label] $nf of $total job(s) FAILED -- commands in $fails; read their logs before re-running" >&2
+    return 1
+  fi
+  rm -f "$fails"
   echo "[$label] all $total job(s) finished"
 }
 

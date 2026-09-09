@@ -24,6 +24,7 @@ import logging
 import sys
 from pathlib import Path
 
+import numpy as np
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -93,12 +94,31 @@ def main() -> int:
                 log.info("  %-12s %8d samples @ %5d Hz",
                          name, arr.shape[0], dec_rec.rates_hz[name])
 
+            # A shipped defect must be visible HERE, before the raw is deleted.
+            # Subject 5's .mat contained NaN; the old pipeline cached it, evicted
+            # the 1 GB source on a check that cannot see NaN, and the defect
+            # surfaced three stages later as a TypeError. The cache is still
+            # written (the data stays exactly as shipped -- windowing drops and
+            # counts the affected windows), but the raw is KEPT for forensics.
+            nonfinite = {name: int((~np.isfinite(arr)).sum())
+                         for name, arr in dec_rec.arrays.items()}
+            nonfinite = {k: v for k, v in nonfinite.items() if v}
+            if nonfinite:
+                for name, n in sorted(nonfinite.items()):
+                    log.warning("  %-12s %d NON-FINITE value(s) in the decimated array", name, n)
+                log.warning("  S%d_A%d ships with non-finite data. Cached as-is; "
+                            "diagnose with: python scripts/12_diagnose_subject.py "
+                            "--subjects %d", subject, acquisition, subject)
+
             cached = cache.save(dec_rec, out_dir)
             log.info("  cached -> %s (%.1f MB)", cached.name, cached.stat().st_size / 1e6)
 
-            if evict:
+            if evict and not nonfinite:
                 cache.evict_raw(raw_path, cached)
                 log.info("  evicted %s", raw_path.name)
+            elif evict:
+                log.warning("  raw %s KEPT despite eviction being on: it contains "
+                            "the defect's only original copy", raw_path.name)
 
     log.info("done. next: python scripts/02_encode_preview.py")
     return 0

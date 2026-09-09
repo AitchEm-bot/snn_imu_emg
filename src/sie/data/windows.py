@@ -78,6 +78,7 @@ def make_windows(
     target_rate = rec.rates_hz[target_key]
 
     windows: list[MultiRateWindow] = []
+    n_nonfinite_dropped = 0
     n_windows = int(np.floor((rec.duration_s - length_s) / stride_s)) + 1
 
     for w in range(max(0, n_windows)):
@@ -114,6 +115,17 @@ def make_windows(
         if target_index < 0:
             continue
 
+        # Pre-registered non-finite data rule (VALIDATION.md section 2): a
+        # window touching a non-finite sample -- in any input modality or in
+        # the target actually used (the right-edge sample) -- is DROPPED AND
+        # COUNTED, identically for every subject and both models. Never
+        # imputed: S5's .mat ships with its final glove sample NaN, and one
+        # such value otherwise poisons the normaliser, then every weight.
+        if (not np.isfinite(target[target_index]).all()
+                or any(not np.isfinite(a).all() for a in inputs.values())):
+            n_nonfinite_dropped += 1
+            continue
+
         label = 0
         if labels is not None:
             label_index = min(int(np.floor(t_end * rec.rates_hz.get("restimulus", target_rate))),
@@ -145,6 +157,10 @@ def make_windows(
             t_end_s=float(t_end),
         ))
 
+    if n_nonfinite_dropped:
+        log.warning("S%d_A%d: dropped %d window(s) containing non-finite "
+                    "samples (pre-registered rule; counted, never imputed)",
+                    rec.subject, rec.acquisition, n_nonfinite_dropped)
     log.info("windowed %d examples (%d ms / %d ms stride): %s",
              len(windows), length_ms, stride_ms,
              ", ".join(f"{m}={n}" for m, n in counts.items()))
@@ -177,13 +193,30 @@ def fit_normaliser(windows: list[MultiRateWindow], method: str = "zscore") -> di
             stats[modality] = {"centre": low, "scale": span}
         else:
             raise ValueError(f"unknown normaliser {method!r}")
+        _require_finite_stats(modality, stats[modality])
 
     targets = np.stack([w.target for w in windows])
     stats["__target__"] = {"centre": targets.mean(axis=0),
                            "scale": np.where(targets.std(axis=0) < 1e-8, 1.0,
                                              targets.std(axis=0))}
+    _require_finite_stats("glove target", stats["__target__"])
     stats["__method__"] = method
     return stats
+
+
+def _require_finite_stats(name: str, spec: dict[str, np.ndarray]) -> None:
+    """The zero-variance guards above are NaN-TRANSPARENT (``nan < 1e-8`` is
+    False), so a NaN sample anywhere in the fit makes the whole channel's
+    statistics NaN, which makes EVERY window of that channel NaN when applied
+    -- and, one training step later, every weight in the model (subject 5,
+    2026-09). Stop here, at the source, with the channel's name."""
+    bad = np.where(~(np.isfinite(spec["centre"]) & np.isfinite(spec["scale"])))[0]
+    if bad.size:
+        raise ValueError(
+            f"normaliser statistics for {name!r} are non-finite in channel(s) "
+            f"{bad.tolist()}: the windows this was fitted on contain NaN/inf. "
+            f"Diagnose the data before training: "
+            f"python scripts/12_diagnose_subject.py --subjects <subject>")
 
 
 def fit_normaliser_per_subject(windows: list[MultiRateWindow],

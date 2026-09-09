@@ -77,6 +77,10 @@ esac
 want () { [ "$STAGE" = "all" ] || [ "$STAGE" = "$1" ]; }
 maybe () { if [ "$DRY" = "1" ]; then echo "DRY: $*"; else eval "$@"; fi; }
 # Run a queue file, or in --dry-run describe it: how many jobs, and the first.
+# Failures do not stop the campaign (jobs are independent per subject) but are
+# counted and turn the final exit status non-zero, so nothing reports success
+# over crashed jobs.
+FAILED_QUEUES=0
 queue () {
   q="$1"; label="$2"
   n=$(grep -cve '^[[:space:]]*$' "$q" || true)
@@ -85,7 +89,7 @@ queue () {
     [ "$n" -gt 0 ] && echo "     e.g. $(head -n1 "$q" | cut -c1-160)..."
     return 0
   fi
-  run_queue "$q" "$label"
+  run_queue "$q" "$label" || FAILED_QUEUES=$((FAILED_QUEUES + 1))
 }
 # The scoring variants: calibrated-both (continuity) and calibrated-inputs-only
 # (THE HEADLINE, VALIDATION.md section 2 rule 2). scripts/09 emits strict
@@ -306,6 +310,13 @@ if want collect; then
 fi
 
 echo; echo "=============================================================="
+if [ "${FAILED_QUEUES:-0}" -gt 0 ]; then
+  echo " $FAILED_QUEUES queue(s) had FAILED job(s) -- see the *.failed files in"
+  echo " $QUEUES and the logs in $LOGS. Fix the cause before re-running;"
+  echo " re-running without a fix repeats the same failures."
+  echo "=============================================================="
+  exit 1
+fi
 echo " DONE. Results in $OUT, logs in $LOGS, factor table in $OUT/summary.json"
 echo " Priority if time ran out was the stage order (VALIDATION.md section 3)."
 echo "=============================================================="

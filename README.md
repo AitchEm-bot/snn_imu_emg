@@ -245,7 +245,8 @@ raw → 345 MB decimated cache).
 | `08_aggregate_ablation.py` | works — per-arm mean±std, verdict, figure |
 | `10_aggregate_subjects.py` | works — the factor table, tested on a synthetic results tree |
 | `11_figures.py` | works — the five pre-registered figures from `summary.json`, sha-stamped, tested |
-| `tests/` | **106 passing** |
+| `12_diagnose_subject.py` | works — non-finite/degenerate-channel report per subject; found S5's shipped NaN (`ANOMALIES.md`) |
+| `tests/` | **114 passing** |
 
 Per-split budgets: `--max-windows` is the *training* budget; `--max-val-windows`
 and `--max-test-windows` cap the others; test is the whole of A3 unless capped

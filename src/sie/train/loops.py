@@ -196,6 +196,19 @@ def fit(model, train_loader, val_loader, cfg: dict, *, device: str = "cpu",
         if scheduler is not None:
             scheduler.step()
 
+        # A non-finite loss means the data or the restored state is broken --
+        # NaN gradients turn every weight NaN in ONE step, after which each
+        # further epoch is wasted compute and the checkpoint would poison any
+        # resume (learned from subject 5, 2026-09: ten NaN epochs, a None
+        # best_state, and a crash three stages later). Stop at the source,
+        # before this epoch is checkpointed.
+        if not np.isfinite(train_report["loss"]):
+            raise RuntimeError(
+                f"[{tag}] non-finite training loss ({train_report['loss']}) at "
+                f"epoch {epoch}. Nothing recoverable follows from here; refusing "
+                f"to continue or checkpoint. Check the data first: "
+                f"python scripts/12_diagnose_subject.py --subjects <subject>")
+
         score = val_report["mean_r2_active_dofs"]
         history.append({"epoch": epoch, "train": train_report, "val": val_report,
                         "seconds": time.time() - started})

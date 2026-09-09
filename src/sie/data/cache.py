@@ -68,6 +68,18 @@ def load(path: Path) -> DecimatedRecording:
         rates_hz={k: int(v) for k, v in meta["rates_hz"].items()},
         duration_s=float(meta["duration_s"]),
     )
+    # Non-finite values are WARNED about, not refused: the data is kept exactly
+    # as shipped (subject 5's .mat arrived with NaN inside), and the handling
+    # rule -- drop and count affected windows -- lives at windowing under
+    # VALIDATION.md's non-finite data rule. This warning is what makes a
+    # poisoned cache impossible to load unknowingly.
+    for name, arr in rec.arrays.items():
+        n_bad = int((~np.isfinite(arr)).sum())
+        if n_bad:
+            log.warning("%s: array %r contains %d NON-FINITE value(s) -- "
+                        "downstream windows touching them will be dropped and "
+                        "counted; diagnose with scripts/12_diagnose_subject.py",
+                        Path(path).name, name, n_bad)
     # Trust the arrays over the metadata. A stored duration that disagrees with
     # the arrays is a stale or buggy write, and silently using it yields zero
     # windows from a full recording -- an empty dataset with no obvious cause.

@@ -49,9 +49,17 @@ def _score(model, loader, *, is_snn, masks=None):
                            torch.device("cpu"), train=False, is_snn=is_snn,
                            arrival_masks=masks)
     r2 = np.asarray(report["r2_per_dof"], dtype=float)
+    # Pre-registered metric edge (VALIDATION.md section 2, amended 2026-09-09):
+    # R2 is NaN BY DESIGN for a DOF with zero variance in the scored slice, so
+    # the median is taken over the DEFINED DOFs and the undefined count is
+    # recorded. Identical to np.median whenever all 18 DOFs are defined --
+    # true for every subject scored before the amendment. A plain median would
+    # let one dead DOF turn the headline metric NaN.
+    defined = np.isfinite(r2)
     return {"mean_active": float(report["mean_r2_active_dofs"]),
-            "median_per_dof": float(np.median(r2)),
-            "worst_dof": float(np.min(r2)),
+            "median_per_dof": float(np.nanmedian(r2)) if defined.any() else None,
+            "n_undefined_dofs": int((~defined).sum()),
+            "worst_dof": float(np.nanmin(r2)) if defined.any() else None,
             "n_dofs_above_half": int((r2 > 0.5).sum()),
             "rmse_mean": float(report["rmse_mean"])}
 

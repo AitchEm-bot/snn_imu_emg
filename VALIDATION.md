@@ -108,6 +108,24 @@ reported as such.
     recorded at training time (same sessions as training, mean over active
     DOFs, selected by early stopping). It is slightly optimistic and is used only
     for the ~0.7 contrast, never for matching.
+12. **Non-finite data rule** *(amended 2026-09-09, forced by a crash, not by a
+    number: subject 5's shipped .mat ends with one all-NaN glove sample, which
+    silently poisoned every model weight and 30+ h of compute before any score
+    existed).* A window touching a non-finite sample — in any input modality
+    or in the target sample it uses — is **dropped and counted**, identically
+    for every subject and both architectures; counts are logged per recording
+    and never imputed. If a subject loses **more than 5 % of its test windows**
+    to this rule, the subject is excluded and reported as excluded. For
+    subject 5 the rule drops ~6 of ~89,000 windows (0.007 %), all at the tail
+    of A1; its test session is untouched. Non-finite values that reach any
+    later stage anyway are a hard error (normaliser, trainer) or are dropped,
+    counted and fail the aggregation (`scripts/10`, exit 1).
+13. **Metric edge for undefined DOFs** *(amended 2026-09-09, same occasion,
+    before any subject exhibits it):* per-DOF R² is NaN by design for a DOF
+    with zero variance in the scored slice; the **median is taken over the
+    defined DOFs** and `n_undefined_dofs` is recorded alongside. Identical to
+    the plain median whenever all 18 DOFs are defined — true for every subject
+    scored before this amendment.
 
 ## 3. The run
 

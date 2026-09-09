@@ -110,3 +110,42 @@ def test_zero_variance_channel_does_not_produce_inf(recording):
     stats = fit_normaliser(windows)
     assert np.isfinite(stats["emg"]["scale"]).all()
     assert stats["emg"]["scale"][3] == 1.0
+
+
+def test_nonfinite_windows_are_dropped_and_counted(recording, caplog):
+    """The pre-registered non-finite data rule: a window touching a NaN sample
+    -- in any input or in the target it actually uses -- is dropped and
+    counted, never imputed. S5's .mat ships its final glove sample as NaN
+    (2026-09); one such value otherwise poisons every model weight."""
+    import logging
+    clean = make_windows(recording, length_ms=200, stride_ms=200)
+    recording.arrays["emg"][100, 3] = np.nan       # inside the first window
+    recording.arrays["glove"][-1, :] = np.nan      # S5's exact defect shape
+    with caplog.at_level(logging.WARNING, logger="sie.data.windows"):
+        kept = make_windows(recording, length_ms=200, stride_ms=200)
+    assert 0 < len(kept) < len(clean)
+    assert any("dropped" in r.getMessage() and "non-finite" in r.getMessage()
+               for r in caplog.records)
+    for w in kept:                                 # what survives is clean
+        assert np.isfinite(w.target).all()
+        assert all(np.isfinite(a).all() for a in w.inputs.values())
+    fit_normaliser(kept)                           # and fits without raising
+
+
+def test_nan_that_reaches_the_normaliser_fails_loudly(recording):
+    """Backstop behind the drop rule: the zero-variance guard is
+    NaN-transparent (nan < eps is False), so NaN arriving here by any other
+    path must raise, naming the channel -- not silently poison it."""
+    windows = make_windows(recording, length_ms=200, stride_ms=200)
+    windows[0].inputs["emg"][0, 3] = np.nan
+    with pytest.raises(ValueError, match=r"'emg'.*\[3\]"):
+        fit_normaliser(windows)
+
+
+def test_nan_target_that_reaches_the_normaliser_fails_loudly(recording):
+    """A NaN target is the worst case: it reaches the loss directly and breaks
+    the SNN and the CNN identically."""
+    windows = make_windows(recording, length_ms=200, stride_ms=200)
+    windows[0].target[7] = np.nan
+    with pytest.raises(ValueError, match=r"glove target.*\[7\]"):
+        fit_normaliser(windows)

@@ -177,11 +177,13 @@ labelled that way anywhere it is quoted.
 
 Run after `collect`, before anything is reported anywhere:
 
-1. **Mismatch guard is green.** The collect cell must end with exit status 0.
-   Status 1 means files scored under different split protocols got mixed; the
-   affected rows are withheld automatically. Check:
-   `!python -c "import json; print(json.load(open('results/uni/summary.json'))['mismatches'])"`
-   → must print `[]`.
+1. **Mismatch and corruption guards are green.** The collect cell must end
+   with exit status 0. Status 1 means either files scored under different
+   split protocols got mixed (affected rows withheld automatically) or
+   non-finite values were dropped from the aggregation (a result file upstream
+   is corrupt). Check both:
+   `!python -c "import json; s=json.load(open('results/uni/summary.json')); print(s['mismatches'], s['non_finite_dropped'])"`
+   → must print `[] 0`.
 2. **n is what actually ran.** Every row of the printed factor table carries
    `n=`. For the full campaign: able-bodied n=10, amputee n=2, and
    `seeds_per_subject` all 3. Smaller n is fine *only* for stages that are
@@ -282,7 +284,9 @@ The dividing line, spelled out once more:
 | NinaPro download slow or failing | The server (`ninapro.hevs.ch`) supports resume — re-running continues partial files. If it is down, do another stage first and retry later. |
 | Drive quota exceeded | Syncs start failing (watch `sync_log.txt` gaps). Free ~10 GB or move `SIE_DRIVE_DIR` to an account with space (coordinate with Hani first). |
 | `git clone` asks for credentials | Repo is private. Create a fine-grained GitHub token (repo read), store it via Colab's key icon (Secrets) as `GH_TOKEN`, then clone with `https://<token>@github.com/AitchEm-bot/snn_imu_emg.git`. Never paste the token into a cell that gets saved. |
-| collect ends with exit status 1 | Protocol mismatch — some result file was produced under different settings (usually a stray file from an aborted differently-configured run). Do **not** delete anything; send Hani the `mismatches` list from `summary.json`. |
+| a training log shows `train loss nan` (the run now stops itself at the first such epoch) | A data defect or a broken restored state. Run `!python scripts/12_diagnose_subject.py --subjects <N>`, save its output, add an `ANOMALIES.md` entry, tell Hani. Never delete anything before the diagnosis has been recorded. |
+| subject 5 specifically (the 2026-09 incident) | Known and handled: its shipped .mat ends with one all-NaN glove sample (see `ANOMALIES.md`), covered by the non-finite data rule (`VALIDATION.md` rule 12). Recovery after `git pull`: delete `results/uni/s5/`, `results/uni/energy_s5.seed*.json`, `results/uni/summary.json` and `data/interim/S5_A*_native.npz`, then re-run the stages in order — only the missing S5 pieces re-run. |
+| collect ends with exit status 1 | Protocol mismatch or non-finite values dropped — some result file was produced under different settings or is corrupt (usually a stray file from an aborted or pre-fix run). Do **not** delete anything; send Hani the `mismatches` list and `non_finite_dropped` count from `summary.json`. |
 | a cell shows no new output for hours | Jobs are hours long; output only appears as jobs start/finish. Check liveness in the left file browser: `results/logs/uni/*.log` timestamps should be recent. |
 | approaching the 24 h session cap | Let it die (safe), or `Runtime → Interrupt` ~15 min early for a clean `== final sync`. |
 | compute units exhausted mid-campaign | Sessions shorten/downgrade. Wait for the monthly reset, buy pay-as-you-go units, or coordinate a second account with Hani (one session at a time still applies). |

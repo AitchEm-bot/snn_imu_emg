@@ -204,3 +204,19 @@ def test_unrun_stages_are_reported_not_invented(tmp_path):
 def test_empty_results_dir_fails_loudly(tmp_path):
     proc, s = run(tmp_path)
     assert proc.returncode == 1 and s is None
+
+
+def test_non_finite_values_are_dropped_counted_and_fail_the_run(tree):
+    """statistics.median silently mis-sorts a list containing NaN -- a poisoned
+    subject would corrupt the OTHER subjects' aggregate with no NaN visible in
+    the output. Non-finite values must be dropped, counted, surfaced in
+    summary.json, and turn the exit status non-zero (subject 5, 2026-09)."""
+    poisoned = proto_payload(float("nan"), {"0.06": 0.64}, calibrate_targets=False)
+    _w(tree / "protocol_s1.seed1.io.json", poisoned)   # overwrite seed 1's snn
+    proc, s = run(tree)
+    assert proc.returncode == 1
+    assert s["non_finite_dropped"] > 0
+    assert "non-finite" in proc.stdout
+    # the clean seed still carries subject 1: its snn calibrated mean is seed 2's
+    snn = s["factors"]["protocol"]["variants"]["io"]["rows"]["snn"]
+    assert snn["calibrated"]["able-bodied"]["mean"] == pytest.approx(0.66)
