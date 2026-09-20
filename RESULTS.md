@@ -1,30 +1,233 @@
 # Results — Multi-Rate SNN on NinaPro DB8
 
-> ## READ THIS FIRST — the headline claim did not survive re-measurement
+> ## READ THIS FIRST — §B is the settled record (n = 12)
 >
-> **The project's goal is higher accuracy at lower energy. On this dataset, with
-> this architecture, that combination has not been achieved, and §A documents
-> exactly how we established that.**
+> **The project's goal was higher accuracy at lower energy. Only half of it was
+> achieved.** At twelve subjects the spiking model is several-fold cheaper *at
+> matched* cross-session accuracy, but it does not reach the CNN's accuracy in
+> most subjects, and cross-subject pretraining does not close the gap. §B is the
+> pre-registered campaign that settled this; §A is the single-subject work that
+> generated the hypotheses; §1–§10 are a withdrawn prior record.
 >
-> Sections 1–10 below are the **prior record**, produced under a train/test split
-> that has since been removed as a bug (§1.1): acquisition 3, DB8's designated
-> held-out session, was being trained on, so every accuracy figure in them is a
-> *within-session* score. **Section A supersedes them.** They are retained because
-> a result that was withdrawn is part of the evidence, not an embarrassment to
-> delete.
+> | | prior record (§2–§7) | n = 1 (§A) | **n = 12 (§B)** |
+> |---|---|---|---|
+> | SNN accuracy, calibrated cross-session | R² 0.8221 *(within-session)* | 0.650 median | **0.5169 ± 0.111** median (able-bodied) |
+> | energy at matched accuracy | 4.4×–5.7× | ≈1.8× | **6.51× median**, range 1.68–20.43×; **floor 1.68×** in every subject |
+> | matched CNN | ×0.20 / ×0.25 | ×0.06 | per subject, ×0.06 → ×0.5 (8 of 10 matched) |
+> | SNN reaches the best CNN | — | never | **3 of 12 subjects** (ceiling claim dead) |
+> | cross-subject (LOSO) transfer | untested | untested | **−0.41 R²** — fails |
+> | best sensor set, amputees | — | IMU-dominant | **EMG-only** (+0.63 over full sensors) |
 >
-> | | prior record (§2–§7) | **re-measured (§A)** |
-> |---|---|---|
-> | SNN accuracy | R² 0.8221 *(within-session)* | **0.5544** mean / **0.650** median, calibrated cross-session (quote the median — A.11) |
-> | energy at matched accuracy | 4.4×–5.7× | **≈1.8×** — tuned SNN vs CNN ×0.06, matched on the declared metric (A.14–A.15) |
-> | matched CNN | ×0.20 / ×0.25 (23k–32k params) | **×0.06 (4,638 params)** |
+> Sections 1–10 were produced under a train/test split since removed as a bug
+> (§1.1): acquisition 3, DB8's designated held-out session, was being trained on,
+> so every accuracy figure in them is a *within-session* score. They are retained
+> because a result that was withdrawn is part of the evidence, not an
+> embarrassment to delete.
 >
 > Every energy figure anywhere in this file is **estimated from published
 > per-operation constants, not measured on neuromorphic silicon.**
 
 ---
 
+## B. The n = 12 validation campaign (2026-09-20) — supersedes §A
+
+The pre-registered campaign of `VALIDATION.md`, run on Google Colab over
+**~270 h** (2026-09-04 → 09-20; the estimate was 80–140 h), **12 subjects × 3
+seeds**, one stage per design factor. Raw outputs live under `results/uni/` on
+the campaign Drive; the factor table is `summary.json`
+(sha256 `7c333aacbaadf086…`), figures in `results/uni/figures/`.
+
+**Audit status — every pre-registered guard green** (`COLAB.md` §7–§8):
+`mismatches: []`, `non_finite_dropped: 0`, `not_run: []`, 12 subjects at 3
+seeds each, amputees never pooled, and each figure's manifest hash matches the
+summary it was drawn from. Arithmetic independently re-checked: every quoted
+ratio equals CNN pJ / SNN pJ; CNN ×0.06 costs **1,756 nJ**, the identical
+figure measured at n = 1; SNN energy is **910–1,056 nJ** across all twelve
+subjects (968 nJ at n = 1). Subject 5 ran clean under the non-finite data rule
+(§2 rule 12) after the incident in `ANOMALIES.md`.
+
+Metric throughout: **median per-DOF R², calibrated INPUTS-ONLY** (the
+glove-less headline, §2 rule 2). Groups are mean ± SD **across subjects**,
+seeds averaged within subject first. **Every energy figure is estimated from
+published per-operation constants, never hardware-measured.**
+
+### B.1 V1 — evaluation protocol (confirmed; smaller than n = 1, and asymmetric)
+
+Able-bodied (n = 10), median per-DOF R²:
+
+| model | within-session* | strict | calibrated (inputs-only) |
+|---|---|---|---|
+| SNN f4@1111 | 0.8322 ± 0.037 | **0.3276 ± 0.190** | 0.5169 ± 0.111 |
+| CNN ×0.06 | 0.6340 ± 0.059 | −0.0027 ± 0.647 | 0.3374 ± 0.210 |
+| CNN ×0.25 | 0.8287 ± 0.036 | 0.1274 ± 0.431 | 0.5560 ± 0.136 |
+| CNN ×0.5 | 0.8528 ± 0.030 | 0.2414 ± 0.286 | 0.5782 ± 0.128 |
+
+\* best val R² at training time, early-stopping selected (§2 rule 11) — contrast only.
+
+The within→cross collapse replicates at n = 12 but is **~0.50 R² for the SNN**
+and ~0.64 for the small CNN, not the ~0.7 the n = 1 work suggested. The
+result that is new, and larger than the headline itself:
+
+> **Under strict evaluation the SNN holds 0.328 while every CNN collapses**
+> (best 0.241 at ×0.5; ×0.06 reaches −0.003). Within-session the CNN ×0.5
+> *beats* the SNN (0.853 vs 0.832). The SNN is not a better regressor — it is
+> markedly less sensitive to the doff/don session shift.
+
+**Amputees (n = 2) fail cross-session in both architectures** with the full
+sensor set: SNN −0.0651 ± 0.334, best CNN (×0.5) −0.0104 ± 0.302, against
+within-session 0.759 / 0.755. See B.4 — EMG-only is the exception.
+
+### B.2 V2 — energy at matched accuracy: several-fold, not ≈1.8×
+
+Matched pairs found per subject under the frozen rule (gate |Δ median| ≤ 0.02,
+closest gap wins). **8 of 10 able-bodied subjects matched**; S1 and S9
+bracketed; **neither amputee matched** (no ratio quoted for them).
+
+| subject | matched CNN | Δ median | CNN/SNN energy |
+|---|---|---|---|
+| S2 | ×0.25 | −0.0025 | 8.38× |
+| S3 | ×0.5 | −0.0063 | 19.99× |
+| S4 | ×0.125 | +0.0137 | 3.57× |
+| S5 | ×0.5 | +0.0099 | 20.43× |
+| S6 | ×0.06 | −0.0062 | 1.68× |
+| S7 | ×0.1 | +0.0063 | 2.66× |
+| S8 | ×0.25 | −0.0118 | 8.62× |
+| S10 | ×0.15 | −0.0200 | 4.63× |
+
+> **Median 6.51×, range 1.68×–20.43× (n = 8), estimated, not hardware-measured.**
+
+**Why this is ~4× the n = 1 figure, and it is not the SNN that moved.** At
+n = 1 the matched CNN ×0.06 scored 0.6513 on **one seed**; at three seeds the
+same model on the same subject scores **0.5972**, while the SNN is unchanged
+(0.6466 → 0.6610). The pre-registration's "3 seeds both sides" rule (§2 rule 5)
+existed precisely to catch an optimistic single-seed comparator, and it did.
+
+**Robustness — the point estimate is soft, the direction is not.** The CNN
+accuracy-vs-width curve is **non-monotonic** (S4 swings 0.39 R² between
+adjacent widths; S3 dips then jumps 0.11), which is the "matching on noise"
+hazard named in A.14. Four subjects have more than one width inside the gate,
+so the tie-break matters:
+
+| rule applied to the in-gate widths | median | range |
+|---|---|---|
+| **pre-registered** (closest gap) | **6.51×** | 1.68–20.43× |
+| most conservative (smallest in-gate ratio) | 3.66× | 1.68–19.99× |
+| most favourable (largest in-gate ratio) | 6.62× | 1.68–20.66× |
+
+A statement that survives every tie-break, the gate, and the curve noise —
+**the cheapest CNN that is not less accurate than the SNN still costs more, in
+all ten able-bodied subjects: minimum 1.68×, median 3.75×.** Quote this as the
+floor and the 6.51× as the pre-registered point estimate, never the maximum.
+
+### B.3 V3 — the accuracy ceiling claim is DEAD by its own criterion
+
+§1 declared: *if any V2-config SNN reaches within 0.02 of the CNN's per-subject
+best median, the ceiling claim is dead.* Three subjects qualify:
+
+| subject | SNN − best CNN | |
+|---|---|---|
+| S2 | +0.0034 | inside the gate |
+| S3 | **−0.0063** | SNN beats every CNN width |
+| S8 | **−0.0118** | SNN beats every CNN width |
+
+Across able-bodied subjects the mean ceiling gap is **+0.0722 ± 0.069**
+(amputees +0.0547 ± 0.032). So the honest form is: **the SNN matches or beats
+the best CNN in 3 of 12 subjects and otherwise sits ~0.07 below it** — not
+"no SNN configuration reaches the CNN's accuracy".
+
+### B.4 V4 — sensors: the n = 1 finding inverted, and so did the amputees
+
+Absolute calibrated inputs-only medians (CNN):
+
+| arm | able-bodied ×0.06 | ×0.5 | **amputee ×0.06** | ×0.5 |
+|---|---|---|---|---|
+| full (EMG+16 IMU) | 0.3374 | 0.5782 | **−0.3516** | −0.0104 |
+| **EMG-only** | **0.4276** | **0.6320** | **+0.2816** | **+0.3037** |
+| IMU-only | 0.4066 | 0.5268 | −0.6791 | −0.0611 |
+| 8 IMUs | 0.3114 | 0.4379 | −1.1253 | −0.5285 |
+
+Two reversals of §A.5/A.12, both against the direction the n = 1 work predicted:
+
+1. **The IMU does not carry the signal cross-session.** EMG-only is *better*
+   than the full sensor set for able-bodied subjects at every width
+   (+0.090 / +0.043 / +0.054), and the 8-IMU subset is worse, not equal.
+2. **The amputee inversion fired** — the outcome §1 named "the single most
+   consequential possible outcome". For amputees every IMU-bearing model is
+   **negative**, and dropping to EMG alone is worth **+0.63 R²** at ×0.06. It
+   is present in both amputees independently (S11 +0.619, S12 +0.648), not one
+   outlier.
+
+> For the population a prosthesis is built for, the full multimodal model does
+> not work cross-session and an **EMG-only** model does (~+0.28 to +0.30).
+
+### B.5 V5 — encoding: multi-rate wins cross-session (n = 2 able-bodied)
+
+Three-arm rate ablation, 3 seeds, on S1, S2, S11, S12:
+
+| arm | able-bodied io | Δ vs multi-rate | est. energy |
+|---|---|---|---|
+| **phase_accumulator (multi-rate)** | **0.6662 ± 0.002** | — | 990 nJ |
+| downsample_common (74 Hz) | 0.5077 ± 0.111 | −0.1586 | 300 nJ |
+| resample_common | 0.5601 ± 0.046 | −0.1061 | 1,420 nJ |
+
+The multi-rate arm is **most accurate and middling in energy** — it is not
+dominated by either control. This overturns §5's within-session verdict ("C1 is
+not supported") under the honest protocol and confirms the A.15 side-effect
+that the fast clock matters cross-session. **Caveat that must travel with it:
+n = 2 able-bodied subjects.** Amputee arms are all negative and noisy
+(multi-rate −0.1009 ± 0.314).
+
+### B.6 V6 — cross-subject training: the bet lost, decisively
+
+Leave-one-subject-out SNN scored **zero-shot** on the held-out person, against
+that person's own per-subject SNN:
+
+| group | LOSO | own | Δ |
+|---|---|---|---|
+| able-bodied (n = 10) | 0.1033 ± 0.163 | 0.5169 ± 0.111 | **−0.4136 ± 0.186** |
+| amputee (n = 2) | −0.6768 ± 0.387 | −0.0651 ± 0.334 | −0.6117 ± 0.053 |
+
+**Negative in all twelve subjects** (−0.124 to −0.724). Eleven other people's
+data does not substitute for the subject's own. This was the campaign's
+accuracy bet and it failed cleanly.
+
+### B.7 What the campaign settles
+
+§1 defined the project's working conclusion as a conjunction: *"SNN cannot be
+used" = V2 ≤ ~2× **and** V3 holding **and** V6 failing.* At n = 12:
+
+| leg | outcome |
+|---|---|
+| V2 ≤ ~2× | **broken** — 3.7–6.5× median, floor 1.68× |
+| V3 holds | **broken** — falls in 3 of 12 subjects |
+| V6 fails | **holds** — −0.41 R² |
+
+**Two of the three legs broke, so that conclusion does not stand**, and §1
+requires saying so with the prominence the original claim had. What replaces it:
+
+- A spiking architecture buys a **several-fold estimated energy advantage at
+  matched cross-session accuracy** (floor 1.68×, pre-registered median 6.51×),
+  and its edge is specifically **robustness to session shift**, not raw
+  accuracy — within-session the CNN still wins.
+- It does **not** buy accuracy: the SNN reaches the best CNN in only 3 of 12
+  subjects, and cross-subject pretraining does not close the gap.
+- The dominant design factor is **neither** architecture nor encoding: it is
+  **which sensors you use and whether you calibrate**, and for amputees the
+  answer inverts to EMG-only.
+
+Still unclaimable, for the same reason as always: nothing here ran on
+neuromorphic silicon, so **"spiking enables prosthetics" is not supported** —
+and with amputee cross-session R² near zero for every full-sensor model, the
+clinical claim is further away than the able-bodied numbers suggest.
+
+---
+
 ## A. Cross-session re-measurement (2026-08-21)
+
+> **Superseded by §B** (n = 12). Retained as the single-subject record that
+> generated the pre-registered hypotheses. Two of its findings did **not**
+> replicate: the ≈1.8× energy ratio (B.2, an optimistic single-seed CNN) and
+> "the IMU carries the signal" (B.4, which inverted).
 
 Everything in this section was produced after the split fix, on subject 1, and
 supersedes §2–§7. Raw outputs are in `results/probe/`.

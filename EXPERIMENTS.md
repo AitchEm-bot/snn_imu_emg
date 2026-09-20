@@ -41,8 +41,12 @@ encoding (1, 14), sensor set (10, 13), training data (8, 16).
 | 13 | **IMU sensor-count ablation** (16 → 8 → 4 → 2 → 1) | How few IMUs are enough? | **8 keeps ~all** (−0.04); 4 costs 0.17; 2 and 1 collapse to ~0 (pre-declared positions). | Half the sensors for 5% of the accuracy; below that, placement matters and is unoptimised. |
 | 14 | **SNN fair sweeps** (`n_fields` × base rate × 3 seeds) | Does the SNN close the gap when tuned as thoroughly as the CNN was? | **Energy yes, accuracy no.** f4@1111 = default accuracy at 2/3 energy (968 nJ) → matched pair inside the gate at last: **≈1.8×** vs CNN ×0.06. Ceiling unchanged (≤0.65 vs CNN 0.77); 74 Hz costs ~0.08 cross-session, contradicting the within-session C1 ablation. | Capacity and θ still unswept. |
 | 15 | **Anytime readout** | Can the SNN predict *before* the 200 ms window ends? | **?** — the one latency claim a CNN can't make | ~1 day |
-| 16 | **Uni run: 12 subjects** incl. amputees 11 & 12 | Which factor governs, at n = 12? Do #7, #9, #10, #14 hold across people, and does cross-subject data raise accuracy? | **?** — the factor table (`VALIDATION.md` V1–V6) | ~46 h on 16 cores (uni/Docker, `RUNBOOK.md`) or ~5–7 Colab Pro sessions (`COLAB.md`, the current plan) |
+| 16 | **Validation campaign: 12 subjects** incl. amputees 11 & 12 | Which factor governs, at n = 12? Do #7, #9, #10, #14 hold across people, and does cross-subject data raise accuracy? | **DONE** (`RESULTS.md` §B). Energy **6.51× median** (floor 1.68×) — #14's ≈1.8× was a single-seed CNN. **Ceiling claim dead** (SNN reaches best CNN in 3/12). **#10 inverted: EMG-only ≥ full, and for amputees every IMU model is negative while EMG-only is worth +0.63.** #1 rehabilitated cross-session. **Cross-subject fails: −0.41.** | ~270 h on Colab, 2026-09-04 → 09-20 |
 | 17 | **Synergy target** (2–4 components instead of 18 joints) | What accuracy is reachable on what a hand can actually execute? | **?** — *declared as a different question, not a rescue* | ~1 day |
 
-**Order:** 11–13 done on the laptop (2026-08-22); 14 reduced grid running on the laptop (2026-08-23), threshold sweep + more seeds to the uni.
-Then 16. 15 and 17 depend on which paper is being written (`DIRECTIONS.md` §8).
+**Order:** 11–13 done on the laptop (2026-08-22); 14 on the laptop (2026-08-23);
+**16 complete on Colab (2026-09-20) and it supersedes the n = 1 answers above —
+where this table and `RESULTS.md` §B disagree, §B wins.** 15 and 17 depend on
+which paper is being written (`DIRECTIONS.md` §8); note that 16's amputee
+sensor result makes an EMG-only follow-up the strongest available next
+experiment.

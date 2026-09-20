@@ -6,3 +6,8 @@
 *.md text
 Dockerfile text eol=lf
 .dockerignore text eol=lf
+
+# Result JSONs are EVIDENCE and are hash-verified: summary.json's sha256 is
+# quoted in RESULTS.md, in VALIDATION.md and inside every figure's footer.
+# A CRLF checkout would rewrite the bytes and break that chain silently.
+*.json text eol=lf

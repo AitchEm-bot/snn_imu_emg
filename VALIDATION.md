@@ -27,13 +27,13 @@ factor, read accuracy and energy", and so that any outcome answers it. The run
 (`scripts/run_uni.sh`) varies one factor per stage; the aggregator
 (`scripts/10_aggregate_subjects.py`) prints the factor table.
 
-| factor | experiments it houses (`EXPERIMENTS.md`) | claim | n = 1 answer so far | stage |
-|---|---|---|---|---|
-| **evaluation protocol & calibration** | 5, 6, 7, 12 (median vs mean, glove-less variant) | V1 | the largest effect of all: ~0.7 R² within→cross; input-only calibration recovers most of the *median* | `baseline` |
-| **architecture: spiking vs conventional** | 2, 9, 11, 12b, 14 | V2 V3 | ≈1.8× cheaper at matched median accuracy; 0.12 below the CNN's ceiling | `energy` |
-| **temporal encoding / clock** | 1, 14 | V5 | tuning buys energy, not accuracy; 74 Hz costs ~0.08 cross-session | `c1` |
-| **sensor set** | 10, 13 | V4 | the IMU carries the signal (EMG adds ~0.02); 8 IMUs ≈ 16; amputees unknown | `modality` |
-| **training data** | 8; cross-subject untested | V6 | optimum 8,000 windows; other people's data untested | `pretrain` |
+| factor | experiments it houses (`EXPERIMENTS.md`) | claim | n = 1 answer | **n = 12 answer (`RESULTS.md` §B)** | stage |
+|---|---|---|---|---|---|
+| **evaluation protocol & calibration** | 5, 6, 7, 12 (median vs mean, glove-less variant) | V1 | the largest effect of all: ~0.7 R² within→cross | **confirmed at ~0.50–0.64; the SNN's real edge is holding 0.328 under strict where every CNN collapses** | `baseline` |
+| **architecture: spiking vs conventional** | 2, 9, 11, 12b, 14 | V2 V3 | ≈1.8× cheaper; 0.12 below the CNN's ceiling | **6.51× median (floor 1.68×); ceiling claim dead — SNN reaches the best CNN in 3/12** | `energy` |
+| **temporal encoding / clock** | 1, 14 | V5 | tuning buys energy, not accuracy; 74 Hz costs ~0.08 | **multi-rate wins cross-session: +0.159 over 74 Hz, +0.106 over resampled (n = 2 able-bodied)** | `c1` |
+| **sensor set** | 10, 13 | V4 | the IMU carries the signal (EMG adds ~0.02) | **refuted and inverted: EMG-only ≥ full everywhere; for amputees EMG-only is worth +0.63** | `modality` |
+| **training data** | 8; cross-subject untested | V6 | optimum 8,000 windows; other people's data untested | **cross-subject fails: LOSO zero-shot −0.41 R², negative in all 12** | `pretrain` |
 
 The words doing the abstraction, so nobody tightens them later: *design
 factors* is an open list; *estimated* honours rule 8 below; *a spiking
@@ -50,23 +50,31 @@ Nothing measured supports that.
 
 ## 1. The claims going in, and what would settle each
 
-Current status is n = 1 (subject 1), mostly 1–3 seeds. Verdicts below are what
-the campaign must confirm or refute. **Metrics and gates are fixed in §2 and do
-not move.**
+**SETTLED 2026-09-20 at n = 12.** The campaign ran to completion (~270 h,
+12 subjects × 3 seeds, every guard green); full evidence in `RESULTS.md` §B.
+The "going in" column is the n = 1 status this document was written with; the
+verdict column is what the campaign returned under the §2 rules, which did not
+move.
 
-| # | factor | claim / finding | going in (n=1) | settled by |
-|---|---|---|---|---|
-| **V1** | protocol | within-session evaluation overstates cross-session by ~0.7 R²; input-side calibration recovers most of the *median* | measured on 2 architectures | same measurement on 12 subjects: mean ± SD across subjects of the three protocol levels, both architectures |
-| **V2** | architecture | C2: tuned SNN uses **≈1.8×** less estimated energy at matched median accuracy | matched pair inside the gate, but CNN side 1 seed | 3 seeds **both** sides, per subject; matched pairs re-found per subject under the §2 rule; report the across-subject distribution of ratios |
-| **V3** | architecture | accuracy ceiling: no SNN configuration reaches the CNN's best accuracy | ceiling ~0.65 vs 0.77 | if any V2-config SNN reaches within 0.02 of the CNN's per-subject best median, the ceiling claim is dead |
-| **V4** | sensors | EMG adds only ~0.02 R² given the IMU; 8 IMUs ≈ 16 | CNN, subject 1 | modality + sensor-count ablation per subject, scored cross-session; **amputees (S11, S12) reported separately and never pooled** — the finding inverting for them is the single most consequential possible outcome |
-| **V5** | encoding | C1 (revisit): the fast clock *does* matter cross-session (74 Hz costs ~0.08), contradicting the within-session ablation | one sweep's side-effect | the original 3-arm C1 ablation re-run under the cross-session calibrated protocol, 3 seeds, on 4 subjects |
-| **V6** | training data | accuracy is the binding constraint; cross-subject data is the largest untried lever | untested | leave-one-subject-out SNN scored zero-shot on the held-out person vs that person's own per-subject SNN |
+| # | factor | claim going in (n = 1) | **verdict at n = 12** |
+|---|---|---|---|
+| **V1** | protocol | within-session overstates cross-session by ~0.7 R²; input-side calibration recovers most of the median | **CONFIRMED, smaller and asymmetric.** Drop is ~0.50 (SNN) / ~0.64 (CNN ×0.06). New: under strict the SNN holds 0.328 while every CNN collapses (best 0.241) — the SNN's edge is session robustness, not accuracy (B.1) |
+| **V2** | architecture | tuned SNN uses **≈1.8×** less estimated energy at matched median accuracy | **CONFIRMED and larger: median 6.51×** (range 1.68–20.43×, 8/10 able-bodied matched). The n = 1 figure was depressed by a single-seed CNN. Point estimate is tie-break-sensitive (3.66–6.62×); the robust floor is **1.68× in every able-bodied subject** (B.2) |
+| **V3** | architecture | no SNN configuration reaches the CNN's best accuracy | **DEAD by its own criterion.** SNN within 0.02 of the best CNN in 3 of 12 subjects, beating it outright in 2 (S3, S8). Mean ceiling gap still +0.072 ± 0.069 (B.3) |
+| **V4** | sensors | EMG adds only ~0.02 R² given the IMU; 8 IMUs ≈ 16 | **REFUTED, and inverted for amputees.** EMG-only beats the full sensor set for able-bodied at every width; 8 IMUs are worse, not equal. **Amputees: every IMU-bearing model is negative; EMG-only is worth +0.63 R²** — present in both amputees independently (B.4) |
+| **V5** | encoding | the fast clock *does* matter cross-session (74 Hz costs ~0.08) | **CONFIRMED (n = 2 able-bodied).** Multi-rate 0.666 vs 74 Hz 0.508 (−0.159) and resampled 0.560 (−0.106), at middling energy — dominated by neither control. Overturns §5's within-session verdict. Weak evidence: two subjects (B.5) |
+| **V6** | training data | cross-subject data is the largest untried lever | **REFUTED decisively.** LOSO zero-shot 0.103 vs own 0.517 → **−0.414 ± 0.186**, negative in all twelve subjects (B.6) |
 
-**The "SNN cannot be used" conclusion is the conjunction of V2 being ≤~2×, V3
-holding, and V6 failing to close the gap** — cheaper-but-capped-and-mediocre. If
-V3 falls or V5 rehabilitates C1's mechanism, the conclusion softens and must be
-reported as such.
+**The "SNN cannot be used" conclusion was defined here as the conjunction of
+V2 ≤ ~2×, V3 holding, and V6 failing. Two of those three legs broke, so the
+conclusion does not stand** — and this document committed to reporting that
+with the prominence the original claim had. What stands instead: a spiking
+architecture buys a several-fold *estimated* energy advantage at matched
+cross-session accuracy and real robustness to session shift; it buys no
+accuracy; and the dominant factors are sensor choice and calibration, not
+architecture. Nothing ran on neuromorphic silicon, so the prosthetics claim
+remains unsupported — and amputee cross-session R² near zero for every
+full-sensor model puts it further away than the able-bodied numbers suggest.
 
 ## 2. Pre-registered rules (frozen — the same ones already declared in `scripts/13_c2_rematch.py`)
 
@@ -150,7 +158,11 @@ clock; `COLAB.md` §5 has the re-costed table):
 **Priority order if time runs out = stage order.** Stages 1–4 alone settle
 V1–V4, which is a complete paper.
 
-## 4. Prep checklist
+## 4. Prep checklist — campaign COMPLETE (Colab, 2026-09-04 → 09-20, ~270 h)
+
+> Run on Colab rather than the university machine (access fell through). Actual
+> wall clock ~270 h against the ~46 h/16-core estimate — Colab's ~8 vCPUs plus
+> the subject-5 re-run. Every stage completed; nothing was cut for time.
 
 - [x] `run_uni.sh`: 3-seed loop, gap widths ×0.10/×0.125/×0.15, f4 encoder
       wiring, both scoring variants for every model, one stage per factor
@@ -167,19 +179,33 @@ V1–V4, which is a complete paper.
       `notebooks/colab_campaign.ipynb`, and `COLAB.md` for the researcher
       running it; `scripts/11_figures.py` draws the pre-registered figures from
       `summary.json` (collect stage runs it; tested on the synthetic tree)
-- [ ] on the machine that runs it — Colab: run notebook cells 1–4 and confirm
-      the dry-run prints ~8 cores (COLAB.md §3); a dedicated box: `docker
-      compose build && docker compose run --rm sie --dry-run` (RUNBOOK.md)
-- [ ] dedicated box only: disable sleep (`powercfg /change standby-timeout-ac 0`
-      on Windows; cost two days on the laptop); Docker Desktop: give the VM all
-      cores/RAM or `SIE_JOBS` follows an under-reported `nproc`
-- [ ] confirm core count → `SIE_JOBS`; more cores = more parallel runs, never a
-      faster single run; a GPU buys nothing (measured)
+- [x] Colab runtime confirmed at 8 cores / 6 jobs; all seven stages run to
+      completion, 12 subjects × 3 seeds
+- [x] subject 5's shipped-NaN defect found, pre-registered away (rules 12–13)
+      and re-run clean mid-campaign (`ANOMALIES.md`)
+- [x] results audited: guards green, arithmetic re-derived, figure hash chain
+      verified (§5)
 
-## 5. Reporting commitments
+## 5. Reporting commitments — DISCHARGED 2026-09-20
 
-Results overwrite `RESULTS.md` §A as §B with per-subject provenance under
-`results/uni/`. The claim table (§7) gets its final verdicts with n = 12
-attached, organised by the factor table of §0. If the campaign kills a finding
-this document calls likely, it is reported with the same prominence the finding
-had. The four standing honesty rules apply unchanged (`DIRECTIONS.md` §9).
+Results are written up as `RESULTS.md` §B with per-subject provenance under
+`results/uni/`; §1 above carries the n = 12 verdicts; §A is marked superseded
+and names the two of its findings that did not replicate. The campaign killed
+two findings this document called likely (V2's magnitude, V3 entirely) and one
+it called the largest untried lever (V6) — all reported above with the
+prominence the originals had. The four standing honesty rules applied
+unchanged (`DIRECTIONS.md` §9).
+
+**Audit trail for anyone re-checking the numbers:** `summary.json` sha256
+`7c333aacbaadf086e9f4786a53a79bfc79ca7bbca97f3a36258b1ae1a3f6ad95`, the same
+hash carried in `results/uni/figures/figures_manifest.json` and in each
+figure's footer; `mismatches: []`, `non_finite_dropped: 0`, `not_run: []`.
+Independent re-derivations that passed: every energy ratio equals CNN pJ / SNN
+pJ; CNN ×0.06 = 1,756 nJ, identical to the n = 1 measurement; SNN energy
+910–1,056 nJ across twelve subjects (968 nJ at n = 1).
+
+**What is NOT settled and must not be quoted as if it were:** V5 rests on two
+able-bodied subjects; the V2 point estimate moves between 3.66× and 6.62×
+with the in-gate tie-break, because the CNN accuracy-vs-width curve is
+non-monotonic (quote the 1.68× floor when a single defensible number is
+needed); and no figure anywhere is a hardware measurement.

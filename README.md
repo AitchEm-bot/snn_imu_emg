@@ -159,32 +159,36 @@ Scale beyond the prototype by editing `configs/data.yaml → scope.subjects`
 
 ## The three claims
 
-**All three were re-measured cross-session on 2026-08-21. See `RESULTS.md` §A.**
-**Where this leaves the project, and what to do next: `DIRECTIONS.md`.**
-**The pre-registered final campaign: `VALIDATION.md`.**
+**SETTLED at n = 12** by the pre-registered campaign (2026-09-20, ~270 h,
+12 subjects × 3 seeds). Evidence: `RESULTS.md` §B · verdicts: `VALIDATION.md` §1.
 
-| | Claim | Where it is tested | Outcome |
+| | Claim | Where it is tested | Outcome at n = 12 |
 |---|---|---|---|
-| **C1** | Modality-specific encoders reconcile mismatched rates | `07_ablation_rates.py` | **NOT SUPPORTED** |
-| **C2** | Lower energy than standard AI | `06_energy_latency_report.py` | **≈1.8×** at matched median accuracy, after tuning the SNN (was 4.4×–5.7× under a broken split; see RESULTS.md A.14–A.15) |
+| **C1** | Modality-specific encoders reconcile mismatched rates | `07_ablation_rates.py` | **SUPPORTED cross-session** — multi-rate beats a 74 Hz common clock by 0.159 and a resampled view by 0.106, at middling energy. Reverses the within-session verdict. *n = 2 able-bodied* |
+| **C2** | Lower energy than standard AI | `06_energy_latency_report.py` | **SUPPORTED, larger than n = 1** — median **6.51×** at matched median accuracy (range 1.68–20.43×); **floor 1.68× in every able-bodied subject**. Estimated, not hardware-measured |
 | **C3** | Lower latency | `metrics/latency.py` | **NOT SUPPORTED** — 200 ms both |
-| — | *the goal: higher accuracy AND lower energy* | — | **NOT ACHIEVED** |
+| — | *the goal: higher accuracy AND lower energy* | — | **HALF ACHIEVED** — the energy half, at *matched* accuracy. The SNN reaches the best CNN in only 3 of 12 subjects |
 
-The re-measurement moved C2 from 4.4×–5.7× to **1.22×**, because the CNN it had
-been "matched" against was only matched under a within-session protocol. Against
-a genuinely accuracy-matched CNN — **4,638 parameters against the SNN's
-221,458** — the SNN does 4.18× more operations, which consumes most of the 5.11×
-advantage an accumulate holds over a multiply-accumulate. A CNN using **only the
-IMU** (R² 0.6743) beats the full SNN (0.5544) using every sensor.
+The n = 1 estimate of ≈1.8× was depressed by a **single-seed** CNN comparator:
+at three seeds the same CNN ×0.06 on the same subject drops 0.6513 → 0.5972
+while the SNN is unchanged. Requiring three seeds on both sides was
+pre-registered for exactly this reason.
 
-Two findings did survive, and neither is about the architecture:
+What the campaign changed, and none of it is what the project set out to show:
 
-- **Protocol.** Within-session evaluation reports R² ~0.85 where the same weights
-  score **~0.10** cross-session, recovering to ~0.55–0.69 after a few seconds of
-  recalibration. Shown on both architectures, so it is a property of the problem.
-- **Sensors.** The IMU carries the signal; **EMG adds ~0.02 R²** on top of it.
-  DB8's 16 IMUs sit co-located with the EMG electrodes on the muscle bellies, so
-  they read mechanical muscle activity, not just limb pose.
+- **The SNN's advantage is session robustness, not accuracy.** Under strict
+  cross-session evaluation it holds **0.328** while every CNN collapses (best
+  0.241, smallest −0.003) — yet *within* session the CNN ×0.5 beats it
+  (0.853 vs 0.832).
+- **Sensors inverted.** EMG-only matches or beats the full sensor set for
+  able-bodied subjects, and **for amputees every IMU-bearing model scores
+  negative while EMG-only is worth +0.63 R²** — the outcome `VALIDATION.md`
+  called the most consequential one available, seen in both amputees.
+- **Cross-subject training fails.** Leave-one-subject-out zero-shot loses
+  **0.41 R²**, negative in all twelve subjects.
+- **Protocol still dominates.** Within-session evaluation overstates
+  cross-session by ~0.5–0.64 R²; a few seconds of input-side recalibration is
+  worth more than any architectural choice here.
 
 **The comparison is not yet fair to the SNN.** The CNN has been swept across 13
 widths (3,094 → 1,260,818 parameters); the SNN has been run at exactly one size
@@ -241,7 +245,7 @@ raw → 345 MB decimated cache).
 | `03_train_snn.py` | works — **0.5544** calibrated cross-session (0.822 was within-session) |
 | `04_train_cnn.py` | works — 13 widths; the only matched point is **x0.06** (4,638 params) |
 | `05_run_lava_sim.py` | **works** — fixed-point equivalence PASSES (rel diff 0.0015) |
-| `06_energy_latency_report.py` | works — **≈1.8×** at matched median accuracy after the fair SNN sweep (§A.15; 1.22× before it, §A.3) |
+| `06_energy_latency_report.py` | works — **6.51× median** at matched median accuracy at n = 12 (§B.2; ≈1.8× at n = 1, §A.15) |
 | `07_ablation_rates.py` | **run to completion**, 3 arms x 3 seeds — **C1 not supported** |
 | `08_aggregate_ablation.py` | works — per-arm mean±std, verdict, figure |
 | `10_aggregate_subjects.py` | works — the factor table, tested on a synthetic results tree |
@@ -253,12 +257,14 @@ Per-split budgets: `--max-windows` is the *training* budget; `--max-val-windows`
 and `--max-test-windows` cap the others; test is the whole of A3 unless capped
 (13,218 windows strict; rep 2 only under calibration).
 
-**Where the numbers stand** (subject 1, cross-session, calibrated): the SNN's
-ceiling is ~0.65 median R² against the CNN's 0.77; at matched median accuracy
-the SNN is ≈1.8× cheaper (estimated); the IMU carries the signal and EMG adds
-~0.02; calibration on a few seconds of the new session is worth more than any
-architectural choice. `RESULTS.md` §7 is the claim table; `VALIDATION.md`
-pre-registers how each claim is settled at n = 12.
+**Where the numbers stand** (n = 12, cross-session, calibrated inputs-only,
+median per-DOF R² — `RESULTS.md` §B): the SNN scores **0.517 ± 0.111** against
+the best CNN's 0.578 and is **6.51× cheaper at matched accuracy** (floor 1.68×,
+estimated); it reaches the best CNN in **3 of 12** subjects; **EMG-only beats
+the full sensor set**, decisively so for amputees; cross-subject pretraining
+**fails** (−0.41); and calibration on a few seconds of the new session is still
+worth more than any architectural choice. `VALIDATION.md` §1 carries the
+per-claim verdicts and the audit trail.
 
 **Every energy figure is an estimate** from operation counts × published
 per-operation constants. No neuromorphic silicon was used. The counts are now
