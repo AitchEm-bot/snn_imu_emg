@@ -120,7 +120,8 @@ def test_factor_table_is_produced_under_the_rules(tree):
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert s["research_question"].startswith("Which design factors govern")
     assert s["metric"] == "median_per_dof" and s["headline_variant"] == "io"
-    assert s["not_run"] == []
+    # V7 (EMG-only) has its own subtree and is absent from this tree on purpose
+    assert s["not_run"] == ["architecture_emg"]
     f = s["factors"]
 
     # FACTOR 1 -- seeds averaged within subject, groups never pooled
@@ -197,13 +198,75 @@ def test_unrun_stages_are_reported_not_invented(tmp_path):
        proto_payload(0.6, {"0.06": 0.6}, calibrate_targets=False))
     proc, s = run(tmp_path)
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert set(s["not_run"]) == {"architecture", "sensors", "encoding", "training_data"}
-    assert proc.stdout.count("not run") == 4
+    assert set(s["not_run"]) == {"architecture", "sensors", "encoding",
+                                 "training_data", "architecture_emg"}
+    assert proc.stdout.count("not run") == 5
 
 
 def test_empty_results_dir_fails_loudly(tmp_path):
     proc, s = run(tmp_path)
     assert proc.returncode == 1 and s is None
+
+
+def build_emg_subtree(root: Path):
+    """V7's emg_only/ subtree: the baseline+energy layout again, EMG-only.
+
+    S1's EMG-only SNN is made BETTER than its full-sensor SNN and matched to a
+    more expensive CNN, so H1 (ratio grows on sparse input) and H3 (per-subject
+    accuracy delta) both have a definite expected value.
+    """
+    e = root / "emg_only"
+    per_seed = {   # S1 SNN 0.70 (vs 0.65 full); matches CNN x0.25 -> 8.0x
+        1: {1: (0.70, {"0.06": 0.50, "0.25": 0.70}),
+            2: (0.70, {"0.06": 0.50, "0.25": 0.70})},
+    }
+    for s, seeds in per_seed.items():
+        for sd, (snn, cnn) in seeds.items():
+            _w(e / f"protocol_s{s}.seed{sd}.io.json",
+               proto_payload(snn, cnn, calibrate_targets=False))
+            _w(e / f"protocol_s{s}.seed{sd}.both.json", proto_payload(snn, cnn))
+            _w(e / f"energy_s{s}.seed{sd}.json",
+               {"snn": {"energy_pj_per_prediction_45nm": 500_000.0,
+                        "total_synops_per_prediction": 500_000.0,
+                        "counted_whole_test_set": True},
+                "comparisons": [{"cnn_width": "0.06", "cnn_energy_pj_45nm": 1_800_000.0},
+                                {"cnn_width": "0.25", "cnn_energy_pj_45nm": 4_000_000.0}]})
+
+
+def test_v7_emg_only_reuses_the_matched_pair_rule_and_tests_h1(tree):
+    """The EMG-only subtree must produce a matched pair under the same gate,
+    compare its ratio against the full-sensor one (H1), and report the SNN's
+    own accuracy change (H3) -- without leaking into V1-V6."""
+    build_emg_subtree(tree)
+    proc, s = run(tree)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "architecture_emg" not in s["not_run"]
+    f = s["factors"]["architecture_emg"]
+
+    # same machinery: matched at x0.25, ratio 4.0M/0.5M = 8.0x
+    v = f["subjects"]["1"]["verdict"]
+    assert v["matched"] is True and v["width"] == "0.25"
+    assert v["ratio"] == pytest.approx(8.0)
+
+    # H1: EMG-only ratio (8.0x) exceeds the full-sensor ratio (1.8x)
+    cmp_ = f["h1_ratio_comparison"]["able-bodied"]
+    assert cmp_["emg_only_ratio_median"] == pytest.approx(8.0)
+    assert cmp_["full_sensor_ratio_median"] == pytest.approx(1.8)
+    assert "H1 SUPPORTED" in proc.stdout
+
+    # H3: EMG-only SNN 0.70 minus the full-sensor SNN 0.65
+    assert f["snn_emg_vs_full"]["delta"]["able-bodied"]["mean"] == pytest.approx(0.05)
+
+    # and V1-V6 are untouched by the new subtree
+    assert s["factors"]["architecture"]["subjects"]["1"]["verdict"]["ratio"] == pytest.approx(1.8)
+    assert s["factors"]["protocol"]["variants"]["io"]["subjects"] == [1, 11]
+
+
+def test_v7_absent_is_reported_not_invented(tree):
+    proc, s = run(tree)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "architecture_emg" in s["not_run"]
+    assert "FACTOR 6" in proc.stdout
 
 
 def test_non_finite_values_are_dropped_counted_and_fail_the_run(tree):

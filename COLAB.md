@@ -130,10 +130,10 @@ Rules of engagement:
   produced on any other machine into the Drive folder — the platform (Linux,
   pinned CPU wheels) is part of the measurement's provenance.
 - `SIE_SUBJECTS` may be used to split the per-subject stages (`data`,
-  `baseline`, `energy`, `modality`) across sessions, e.g. `SIE_SUBJECTS="1 2 3
-  4" bash scripts/run_colab.sh --stage baseline`. **Never** use it on
-  `--stage pretrain`: it changes which subjects the LOSO models *train on*,
-  which is experiment logic (`VALIDATION.md` rule 10).
+  `baseline`, `energy`, `modality`, `emg`) across sessions, e.g.
+  `SIE_SUBJECTS="1 2 3 4" bash scripts/run_colab.sh --stage emg`. **Never** use
+  it on `--stage pretrain`: it changes which subjects the LOSO models *train
+  on*, which is experiment logic (`VALIDATION.md` rule 10).
 
 ## 5. How long will this take
 
@@ -148,8 +148,15 @@ Colab's ~8 vCPUs give ~6 workers, each perhaps 1.0–1.5× slower. So:
 | `modality` | 36 + 72 scoring | 8–12 h | part of 1 |
 | `c1` | 36 + 36 scoring | 14–20 h | ~1 |
 | `pretrain` | 12 + 24 scoring | 25–55 h (RAM-limited, see the cell) | 1–2 |
+| `emg` (V7) | 72 training + 72 scoring + 36 energy | 12–20 h | 1–2 |
 | `collect` | 1 | minutes | — |
 | **total** | | **~80–140 h** | **~5–7 sessions** |
+
+> **Actual, for the record:** the campaign took **~270 h** (2026-09-04 → 09-20),
+> roughly double this estimate, on ~8 vCPUs plus a subject-5 re-run. Budget
+> generously. **Stages `data` → `pretrain` are COMPLETE** (`RESULTS.md` §B);
+> only **`emg`** remains, and it is the lightest training stage — EMG-only runs
+> one SNN branch instead of four.
 
 **Calibrate after the first hour** instead of trusting this table: count the
 `(n/total)` lines the cell has printed, divide elapsed time by jobs finished,

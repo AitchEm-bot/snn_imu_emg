@@ -64,34 +64,35 @@ Repo: `https://github.com/AitchEm-bot/snn_imu_emg` (main branch).
   may subset the per-subject stages (`data/baseline/energy/modality`) to
   split work across sessions — never `pretrain` (rule 5).
 
-## Current state (as of 2026-09-09 — verify with the dry-run, which is ground truth)
+## Current state (as of 2026-09-21 — verify with the dry-run, which is ground truth)
 
-- Done: `data`, `baseline` and `energy` for subjects 1–12; `modality` nearly
-  done. NOT run yet: `c1`, `pretrain`, final `collect`.
-- **Subject 5 incident (resolved in code, recovery pending):** the dataset's
-  own file `S5_E1_A1.mat` ships with its final glove sample as NaN. On the
-  old code this silently poisoned every S5 model (logs show `train loss nan`
-  from epoch 0) and crashed scoring. The fix (commit `a35a56e`) drops exactly
-  6 of ~89,000 windows under a pre-registered rule; S5's test session is
-  untouched; the campaign keeps n=12. It is proven not to change any other
-  subject's numbers (bit-identical re-run check).
+- **The main campaign is COMPLETE.** Stages `data` → `pretrain` all finished
+  for 12 subjects × 3 seeds (~270 h, 2026-09-04 → 09-20). Results are written
+  up in `RESULTS.md` §B and audited (all guards green).
+- **One stage remains: `emg`** (notebook cell 10b) — the EMG-only SNN + CNN,
+  pre-registered as **V7** in `VALIDATION.md`. It exists because the campaign
+  found EMG-only beats the full sensor set, and is the *only* sensor set that
+  works for amputees, but that ablation was CNN-only — so the configuration it
+  implies was never measured. Expect **~12–20 h** (EMG-only is ~3× lighter
+  than the full model: one SNN branch instead of four).
+- The subject-5 NaN incident is resolved and its recovery is done; see
+  `ANOMALIES.md` for the record.
 
-### Subject 5 recovery — do this once, before `c1`/`pretrain`
+### Running the `emg` stage — the only work left
 
-1. Get the updated code. The current setup runs from a GitHub ZIP
+1. Get the updated code. The setup runs from a GitHub ZIP
    (`/content/snn_imu_emg-main`), so `git pull` does not exist there:
    re-download the repo ZIP from GitHub main (or switch to the notebook's
    clone cell) and re-run cells 1–4. The test suite must pass.
-2. Delete exactly these, in the Drive folder `snn_imu_emg_campaign`:
-   - `results/uni/s5/`  (the whole folder)
-   - `results/uni/energy_s5.seed20260801.json`, `...802.json`, `...803.json`
-   - `results/uni/summary.json`
-   - `data/interim/S5_A1_native.npz`, `S5_A2_native.npz`, `S5_A3_native.npz`
-   Delete nothing else.
-3. Re-run the stage cells from `data` onward in order. Only subject 5's
-   pieces re-run (~one session). The warning
-   `S5_A1: dropped 6 window(s) containing non-finite samples` is the fix
-   working, not a problem.
+2. Run notebook **cell 10b** (`--stage emg`). Nothing needs deleting; no
+   previous result is touched — the stage writes to a fresh
+   `results/uni/emg_only/` subtree.
+3. Then re-run **cell 11** (`collect`) to regenerate `summary.json` and the
+   figures with the new V7 block, and cell 12 to view them.
+4. Report back: the printed **FACTOR 6** block, specifically the line reading
+   `H1 SUPPORTED` or `H1 NOT supported`. Either outcome is a result — V7's
+   falsification criterion was written down before the stage ran, and a
+   "NOT supported" verdict gets reported exactly as loudly.
 
 ## Event → action table
 

@@ -65,6 +65,45 @@ move.
 | **V5** | encoding | the fast clock *does* matter cross-session (74 Hz costs ~0.08) | **CONFIRMED (n = 2 able-bodied).** Multi-rate 0.666 vs 74 Hz 0.508 (−0.159) and resampled 0.560 (−0.106), at middling energy — dominated by neither control. Overturns §5's within-session verdict. Weak evidence: two subjects (B.5) |
 | **V6** | training data | cross-subject data is the largest untried lever | **REFUTED decisively.** LOSO zero-shot 0.103 vs own 0.517 → **−0.414 ± 0.186**, negative in all twelve subjects (B.6) |
 
+### V7 — architecture × sensor set (PRE-REGISTERED 2026-09-21, not yet run)
+
+The campaign's own V4 result says EMG-only ≥ full sensors, and for amputees it
+is the **only** working sensor set — but the sensor ablation was **CNN-only**,
+so the configuration that finding implies, an **EMG-only SNN**, has never been
+measured at n = 12. This declares that run before it happens.
+
+**Hypotheses, stated before any EMG-only SNN result exists:**
+
+- **H1 (energy).** The SNN's matched-pair energy ratio on EMG-only inputs is
+  **larger** than on EMG+IMU inputs, because spike coding suits sparse
+  event-like signals and is penalised by dense continuous ones. Prior: A.5
+  measured **5.18× on EMG alone against 1.22× with the IMU** at n = 1.
+- **H2 (amputees).** EMG-only is the only SNN configuration reaching positive
+  cross-session median R² for S11/S12, mirroring the CNN result in B.4.
+- **H3 (accuracy).** EMG-only changes SNN accuracy by a subject-dependent
+  amount whose sign follows that subject's CNN sensor preference in B.4 — i.e.
+  it should *cost* accuracy on IMU-favouring subjects (S1, S6, S7) and gain on
+  the rest.
+
+**What would falsify H1, declared now:** if the EMG-only median matched ratio
+is **≤** the full-sensor median (6.51×), the "sparsity suits spike coding"
+mechanism is **not supported** and is reported as such — no re-matching, no
+metric change, no subject exclusion.
+
+**Partial-information disclosure (required for honesty, since this is not a
+blind pre-registration):** the EMG-only **CNN** accuracies are already known
+from the `modality` stage (able-bodied 0.428 / 0.599 / 0.632 at ×0.06 / ×0.25 /
+×0.5, one seed, three widths). The **SNN** side is entirely unknown, and it is
+the SNN score that selects the matched pair. This stage re-trains the CNN at
+**3 seeds × the full 6 widths**, so the matching is performed on fresh numbers
+under rule 5, not on the one-seed modality figures.
+
+**Rules: unchanged.** Median per-DOF, calibrated inputs-only headline, gate
+0.02 with the bracket rule, 3 seeds averaged within subject first, amputees
+never pooled, energy always labelled estimated. Reporting follows B.2: quote
+the **floor** (cheapest CNN that is not less accurate) plus the pre-registered
+median and its range — never a lone maximum.
+
 **The "SNN cannot be used" conclusion was defined here as the conjunction of
 V2 ≤ ~2×, V3 holding, and V6 failing. Two of those three legs broke, so the
 conclusion does not stand** — and this document committed to reporting that

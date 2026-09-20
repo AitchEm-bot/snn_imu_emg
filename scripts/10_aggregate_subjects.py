@@ -14,6 +14,8 @@ One block per factor, each read from what run_uni.sh writes:
 
     protocol       V1     protocol_s<S>.seed<SD>.{io,both}.json   (+ within-session
                           val R2 from s<S>/{snn,cnn}_s<SD>/*_training.json)
+    architecture_emg V7   emg_only/{protocol,energy}_s<S>.seed<SD>*.json -- the
+                          same matched-pair code on EMG-only inputs
     architecture   V2 V3  the same scores + energy_s<S>.seed<SD>.json
     sensors        V4     s<S>/<arm>/protocol.{io,both}.json vs the stage-2 CNN
     encoding       V5     c1/s<S>_<arm>_<SD>.json (07: SynOps, calibrated-both)
@@ -65,6 +67,7 @@ FACTORS = (
     ("sensors", "sensor set", "V4"),
     ("encoding", "temporal encoding / clock", "V5"),
     ("training_data", "training data: cross-subject", "V6"),
+    ("architecture_emg", "architecture x sensor set: EMG-only", "V7"),
 )
 AMPUTEE_SUBJECTS = {11, 12}          # DB8: 1-10 able-bodied, 11-12 transradial
 GATE = 0.02                          # energy.yaml fairness.max_r2_gap
@@ -399,6 +402,47 @@ def factor_architecture(proto, energy, metric):
             "subjects": subjects, "groups": groups}
 
 
+def factor_architecture_emg(proto_emg, energy_emg, proto_full, full_block, metric):
+    """V7: the same matched-pair machinery as V2/V3, run on EMG-only inputs.
+
+    Two comparisons, both pre-registered (VALIDATION.md V7):
+      * H1 -- does the SNN's energy ratio GROW when the input is sparse
+        (EMG alone) rather than dense (EMG+IMU)? Compared against the
+        full-sensor ratio median computed on the same subjects.
+      * H3 -- what does dropping the IMU do to the SNN's own accuracy, per
+        subject, against that subject's full-sensor SNN.
+    """
+    block = factor_architecture(proto_emg, energy_emg, metric)
+    if block is None:
+        return None
+    emg_snn, full_snn, delta = {}, {}, {}
+    for s, seeds in proto_emg[HEADLINE].items():
+        cal = lambda p: _score(p.get("protocols", {}).get("calibrated"), "snn", metric)
+        e = _seed_mean(seeds, cal)
+        f = _seed_mean(proto_full.get(HEADLINE, {}).get(s, {}), cal)
+        if e is None:
+            continue
+        emg_snn[s] = e
+        if f is not None:
+            full_snn[s] = f
+            delta[s] = e - f
+    block["snn_emg_vs_full"] = {"emg_only": _group_stats(emg_snn),
+                                "full_sensor": _group_stats(full_snn),
+                                "delta": _group_stats(delta),
+                                "per_subject_delta": delta}
+    # H1: ratio medians, EMG-only against full-sensor, able-bodied
+    full_groups = (full_block or {}).get("groups", {})
+    block["h1_ratio_comparison"] = {
+        g: {"emg_only_ratio_median": (block["groups"].get(g) or {}).get("ratio_median"),
+            "full_sensor_ratio_median": (full_groups.get(g) or {}).get("ratio_median")}
+        for g in ("able-bodied", "amputee")}
+    block["hypotheses"] = (
+        "H1 supported only if the EMG-only ratio median EXCEEDS the full-sensor "
+        "median; otherwise 'sparsity suits spike coding' is reported unsupported "
+        "(VALIDATION.md V7, declared before this stage ran)")
+    return block
+
+
 def factor_sensors(proto, mod, metric):
     """V4: each sensor arm's CNN vs the full-sensor stage-2 CNN (seed-averaged),
     per width, per subject; grouped, amputees apart."""
@@ -592,6 +636,29 @@ def print_encoding(f):
     print("\n  " + f["energy_note"])
 
 
+def print_architecture_emg(f):
+    _hdr("FACTOR 6  architecture x sensor set: EMG-only  (V7)   pre-registered "
+         "hypotheses H1/H3")
+    print_architecture(f)
+    print("\n  --- H3: EMG-only SNN minus that subject's FULL-sensor SNN")
+    print(f"{'':28} {'able-bodied':>22}   {'amputee':>22}")
+    b = f["snn_emg_vs_full"]
+    _gline("EMG-only SNN", b["emg_only"])
+    _gline("full-sensor SNN", b["full_sensor"])
+    _gline("delta (EMG-only - full)", b["delta"])
+    print("\n  --- H1: does a sparse input grow the SNN's energy advantage?")
+    for g, cmp_ in f["h1_ratio_comparison"].items():
+        emg, full = cmp_["emg_only_ratio_median"], cmp_["full_sensor_ratio_median"]
+        if emg is None and full is None:
+            continue
+        fmt = lambda x: "--" if x is None else f"{x:.2f}x"
+        verdict = ("H1 SUPPORTED" if (emg is not None and full is not None and emg > full)
+                   else "H1 NOT supported" if (emg is not None and full is not None)
+                   else "incomplete")
+        print(f"    {g:<14} EMG-only {fmt(emg):>8}   full-sensor {fmt(full):>8}   -> {verdict}")
+    print("\n  " + f["hypotheses"])
+
+
 def print_training_data(f):
     _hdr("FACTOR 5  training data: cross-subject  (V6)   LOSO zero-shot SNN minus own SNN")
     for variant, block in f["variants"].items():
@@ -628,16 +695,25 @@ def main() -> int:
     mod = load_modality(results)
     c1 = load_c1(results, e_ac, e_upd)
     pre = load_pretrain(results)
-    if not any(proto.values()) and not mod and not c1 and not pre:
+    # V7 lives in its own subtree mirroring the baseline+energy layout, so the
+    # same loaders and the same matched-pair code apply unchanged. The globs
+    # above are non-recursive, so nothing here leaks into V1-V6.
+    emg_root = results / "emg_only"
+    proto_emg = load_protocol(emg_root) if emg_root.is_dir() else {"io": {}, "both": {}}
+    energy_emg = load_energy(emg_root) if emg_root.is_dir() else {}
+    if not any(proto.values()) and not mod and not c1 and not pre and not any(proto_emg.values()):
         log.error("nothing under %s -- has run_uni.sh run?", results)
         return 1
 
+    architecture = factor_architecture(proto, energy, metric)
     factors = {
         "protocol": factor_protocol(proto, within, metric) if any(proto.values()) else None,
-        "architecture": factor_architecture(proto, energy, metric),
+        "architecture": architecture,
         "sensors": factor_sensors(proto, mod, metric),
         "encoding": factor_encoding(c1, metric),
         "training_data": factor_training_data(proto, pre, metric),
+        "architecture_emg": factor_architecture_emg(proto_emg, energy_emg, proto,
+                                                    architecture, metric),
     }
 
     print("=" * 78)
@@ -645,7 +721,8 @@ def main() -> int:
     print("=" * 78)
     printers = {"protocol": print_protocol, "architecture": print_architecture,
                 "sensors": print_sensors, "encoding": print_encoding,
-                "training_data": print_training_data}
+                "training_data": print_training_data,
+                "architecture_emg": print_architecture_emg}
     for key, name, claims in FACTORS:
         f = factors.get(key)
         if f is None:

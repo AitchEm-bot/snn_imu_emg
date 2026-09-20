@@ -23,6 +23,7 @@
 #   modality  sensor set                         V4      s<S>/<arm>/protocol.{io,both}.json
 #   c1        temporal encoding / clock          V5      c1/s<S>_<arm>_<SD>.{json,io.json}
 #   pretrain  training data (cross-subject)      V6      pretrain_hold<S>/protocol.{io,both}.json
+#   emg       architecture x sensor set          V7      emg_only/{protocol,energy}_s<S>.seed<SD>*.json
 #   collect   the factor table + figures         all     summary.json, figures/
 #
 # The pre-registered rules (VALIDATION.md section 2) are wired in here rather
@@ -70,8 +71,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 case "$STAGE" in
-  all|data|baseline|energy|modality|c1|pretrain|collect) ;;
-  *) echo "unknown stage '$STAGE' (data|baseline|energy|modality|c1|pretrain|collect)" >&2; exit 2 ;;
+  all|data|baseline|energy|modality|c1|pretrain|emg|collect) ;;
+  *) echo "unknown stage '$STAGE' (data|baseline|energy|modality|c1|pretrain|emg|collect)" >&2; exit 2 ;;
 esac
 
 want () { [ "$STAGE" = "all" ] || [ "$STAGE" = "$1" ]; }
@@ -298,9 +299,74 @@ if want pretrain; then
   queue "$QUEUES/pretrain_score.txt" pretrain_score
 fi
 
-# ------------------------------------------------------------- 7. COLLECT
+# ------------------------------- 7. FACTOR: ARCHITECTURE x SENSOR SET (V7)
+# The campaign's own V4 result says EMG-only >= full sensors and is the ONLY
+# working set for amputees -- but the sensor ablation was CNN-only, so the
+# configuration that finding implies (an EMG-only SNN) was never measured.
+# A.5 measured the SNN's advantage at 5.18x on EMG alone vs 1.22x with the
+# IMU: spike coding suits sparse event-like signals. Hypotheses and the
+# falsification criterion are pre-registered in VALIDATION.md V7.
+#
+# Outputs deliberately MIRROR the baseline+energy layout under emg_only/, so
+# scripts/10 reuses the same matched-pair code on them -- same gate, same
+# metric, same bracket rule. The CNN is retrained at 3 seeds x 6 widths (the
+# modality stage used 1 seed x 3 widths, which is not enough to match on).
+if want emg; then
+  echo; echo "### STAGE 7: EMG-only SNN + CNN -- factor: architecture x sensor set (V7)"
+  E="$OUT/emg_only"
+  DATA_EMG="$ROOT/configs/data_emg_only.yaml"
+  mkdir -p "$E"
+  : > "$QUEUES/emg.txt"
+  for S in $SUBJECTS; do
+    for SD in $SEEDS; do
+      d="$E/s$S"
+      [ -f "$d/snn_s$SD/snn_training.json" ] || echo "\"$PY\" \"$ROOT/scripts/03_train_snn.py\" \
+--data-config \"$DATA_EMG\" --subjects $S --seed $SD --encoder-config \"$ENC\" --out \"$d/snn_s$SD\" \
+--max-windows $WINDOWS --max-val-windows $VAL_WINDOWS --epochs $EPOCHS --device cpu \
+> \"$LOGS/s${S}_emgsnn_$SD.log\" 2>&1" >> "$QUEUES/emg.txt"
+      [ -f "$d/cnn_s$SD/cnn_training.json" ] || echo "\"$PY\" \"$ROOT/scripts/04_train_cnn.py\" \
+--data-config \"$DATA_EMG\" --subjects $S --seed $SD --encoder-config \"$ENC\" --out \"$d/cnn_s$SD\" \
+--max-windows $WINDOWS --max-val-windows $VAL_WINDOWS --epochs $CNN_EPOCHS \
+--width-sweep $CNN_WIDTHS > \"$LOGS/s${S}_emgcnn_$SD.log\" 2>&1" >> "$QUEUES/emg.txt"
+    done
+  done
+  queue "$QUEUES/emg.txt" emg
+
+  echo; echo "### STAGE 7b: score the EMG-only models cross-session, both variants"
+  : > "$QUEUES/emg_score.txt"
+  for S in $SUBJECTS; do
+    for SD in $SEEDS; do
+      d="$E/s$S"
+      for V in both io; do
+        [ -f "$E/protocol_s$S.seed$SD.$V.json" ] || echo "export OMP_NUM_THREADS=2 MKL_NUM_THREADS=2; \
+\"$PY\" \"$ROOT/scripts/09_protocol_comparison.py\" --data-config \"$DATA_EMG\" --subjects $S \
+--encoder-config \"$ENC\" $(variant_flag $V) --cnn-models \"$d/cnn_s$SD/models\" \
+--snn-checkpoint \"$d/snn_s$SD/models/snn.pt\" --max-windows $WINDOWS \
+--out \"$E/protocol_s$S.seed$SD.$V.json\" \
+> \"$LOGS/s${S}_emgproto_${SD}_$V.log\" 2>&1" >> "$QUEUES/emg_score.txt"
+      done
+    done
+  done
+  queue "$QUEUES/emg_score.txt" emg_score
+
+  echo; echo "### STAGE 7c: EMG-only energy per (subject, seed)"
+  : > "$QUEUES/emg_energy.txt"
+  for S in $SUBJECTS; do
+    for SD in $SEEDS; do
+      d="$E/s$S"
+      [ -f "$E/energy_s$S.seed$SD.json" ] || echo "\"$PY\" \"$ROOT/scripts/06_energy_latency_report.py\" \
+--data-config \"$DATA_EMG\" --subjects $S --encoder-config \"$ENC\" --snn-dir \"$d/snn_s$SD\" \
+--cnn-dir \"$d/cnn_s$SD\" --calibration-repetitions 1 --max-windows $WINDOWS \
+--max-val-windows $VAL_WINDOWS --timing-batches 8 --timing-warmup 2 \
+--out \"$E/energy_s$S.seed$SD.json\" > \"$LOGS/s${S}_emgenergy_$SD.log\" 2>&1" >> "$QUEUES/emg_energy.txt"
+    done
+  done
+  queue "$QUEUES/emg_energy.txt" emg_energy
+fi
+
+# ------------------------------------------------------------- 8. COLLECT
 if want collect; then
-  echo; echo "### STAGE 7: the factor table (refuses mismatched protocols; amputees broken out)"
+  echo; echo "### STAGE 8: the factor table (refuses mismatched protocols; amputees broken out)"
   maybe "\"$PY\" \"$ROOT/scripts/10_aggregate_subjects.py\" --results \"$OUT\" \
         --out \"$OUT/summary.json\" 2>&1 | tee \"$LOGS/aggregate.log\""
   # The pre-registered figures, drawn from summary.json only (COLAB.md section 8).
