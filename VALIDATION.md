@@ -34,6 +34,7 @@ factor, read accuracy and energy", and so that any outcome answers it. The run
 | **temporal encoding / clock** | 1, 14 | V5 | tuning buys energy, not accuracy; 74 Hz costs ~0.08 | **multi-rate wins cross-session: +0.159 over 74 Hz, +0.106 over resampled (n = 2 able-bodied)** | `c1` |
 | **sensor set** | 10, 13 | V4 | the IMU carries the signal (EMG adds ~0.02) | **refuted and inverted: EMG-only ≥ full everywhere; for amputees EMG-only is worth +0.63** | `modality` |
 | **training data** | 8; cross-subject untested | V6 | optimum 8,000 windows; other people's data untested | **cross-subject fails: LOSO zero-shot −0.41 R², negative in all 12** | `pretrain` |
+| **architecture × sensor set** | 10, 16 | V7 | *(opened by V4)* untested | **the energy edge is input-dependent: 3.37× on EMG-only vs 6.51× full, reversing in 2/10; but EMG-only is the only SNN config with positive amputee accuracy** | `emg` |
 
 The words doing the abstraction, so nobody tightens them later: *design
 factors* is an open list; *estimated* honours rule 8 below; *a spiking
@@ -59,13 +60,29 @@ move.
 | # | factor | claim going in (n = 1) | **verdict at n = 12** |
 |---|---|---|---|
 | **V1** | protocol | within-session overstates cross-session by ~0.7 R²; input-side calibration recovers most of the median | **CONFIRMED, smaller and asymmetric.** Drop is ~0.50 (SNN) / ~0.64 (CNN ×0.06). New: under strict the SNN holds 0.328 while every CNN collapses (best 0.241) — the SNN's edge is session robustness, not accuracy (B.1) |
-| **V2** | architecture | tuned SNN uses **≈1.8×** less estimated energy at matched median accuracy | **CONFIRMED and larger: median 6.51×** (range 1.68–20.43×, 8/10 able-bodied matched). The n = 1 figure was depressed by a single-seed CNN. Point estimate is tie-break-sensitive (3.66–6.62×); the robust floor is **1.68× in every able-bodied subject** (B.2) |
+| **V2** | architecture | tuned SNN uses **≈1.8×** less estimated energy at matched median accuracy | **CONFIRMED and larger: median 6.51×** (range 1.68–20.43×, 8/10 able-bodied matched). The n = 1 figure was depressed by a single-seed CNN. Point estimate is tie-break-sensitive (3.66–6.62×); the robust floor is **1.68× in every able-bodied subject** (B.2). **Qualified by V7:** input-dependent — 3.37× on EMG-only, floor lost |
 | **V3** | architecture | no SNN configuration reaches the CNN's best accuracy | **DEAD by its own criterion.** SNN within 0.02 of the best CNN in 3 of 12 subjects, beating it outright in 2 (S3, S8). Mean ceiling gap still +0.072 ± 0.069 (B.3) |
 | **V4** | sensors | EMG adds only ~0.02 R² given the IMU; 8 IMUs ≈ 16 | **REFUTED, and inverted for amputees.** EMG-only beats the full sensor set for able-bodied at every width; 8 IMUs are worse, not equal. **Amputees: every IMU-bearing model is negative; EMG-only is worth +0.63 R²** — present in both amputees independently (B.4) |
 | **V5** | encoding | the fast clock *does* matter cross-session (74 Hz costs ~0.08) | **CONFIRMED (n = 2 able-bodied).** Multi-rate 0.666 vs 74 Hz 0.508 (−0.159) and resampled 0.560 (−0.106), at middling energy — dominated by neither control. Overturns §5's within-session verdict. Weak evidence: two subjects (B.5) |
 | **V6** | training data | cross-subject data is the largest untried lever | **REFUTED decisively.** LOSO zero-shot 0.103 vs own 0.517 → **−0.414 ± 0.186**, negative in all twelve subjects (B.6) |
+| **V7** | architecture × sensor set | *(added 2026-09-21)* the SNN's energy edge grows on sparse EMG-only input | **H1 REFUTED**: 3.37× vs the full-sensor 6.51×, and it reverses in 2 of 10 subjects (0.52×). The edge was the CNN being penalised by dense multi-rate input, not spiking efficiency. **H2 supported**: EMG-only is the only SNN config with positive amputee accuracy (B.7) |
 
-### V7 — architecture × sensor set (PRE-REGISTERED 2026-09-21, not yet run)
+### V7 — architecture × sensor set (pre-registered 2026-09-21, **SETTLED 2026-09-22**)
+
+> **VERDICT: H1 REFUTED · H2 SUPPORTED · H3 split as predicted.** Evidence
+> `RESULTS.md` §B.7. The falsification criterion below was met exactly as
+> written — the EMG-only median matched ratio is **3.37×**, below the
+> full-sensor 6.51× — so "sparsity suits spike coding" is reported
+> **unsupported**, with no re-matching, no metric change and no subject
+> excluded. Two consequences worth carrying into the paper: the floor claim
+> that held for every full-sensor subject (≥1.68×) **does not survive** on
+> EMG-only inputs (2 of 10 subjects have a *cheaper* matched CNN, 0.52×), and
+> the mechanism is that the SNN shed its three rarely-firing IMU branches
+> (29/29/14 arrivals) while keeping the EMG branch that fires on all 222 ticks
+> — so the CNN saved 6.1× where the SNN saved 1.9×. H2 held: EMG-only is the
+> only SNN configuration with positive amputee accuracy (+0.2968 ± 0.086
+> against −0.0651 full-sensor), though neither amputee yields a matched pair,
+> so no ratio is quoted for them.
 
 The campaign's own V4 result says EMG-only ≥ full sensors, and for amputees it
 is the **only** working sensor set — but the sensor ablation was **CNN-only**,
@@ -236,7 +253,7 @@ prominence the originals had. The four standing honesty rules applied
 unchanged (`DIRECTIONS.md` §9).
 
 **Audit trail for anyone re-checking the numbers:** `summary.json` sha256
-`7c333aacbaadf086e9f4786a53a79bfc79ca7bbca97f3a36258b1ae1a3f6ad95`, the same
+`5379cf8029239072955efdbfbe9b21b97711ab4dbf07fca0074f3a8aa96fea65`, the same
 hash carried in `results/uni/figures/figures_manifest.json` and in each
 figure's footer; `mismatches: []`, `non_finite_dropped: 0`, `not_run: []`.
 Independent re-derivations that passed: every energy ratio equals CNN pJ / SNN

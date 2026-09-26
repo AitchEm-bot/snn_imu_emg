@@ -165,7 +165,7 @@ Scale beyond the prototype by editing `configs/data.yaml → scope.subjects`
 | | Claim | Where it is tested | Outcome at n = 12 |
 |---|---|---|---|
 | **C1** | Modality-specific encoders reconcile mismatched rates | `07_ablation_rates.py` | **SUPPORTED cross-session** — multi-rate beats a 74 Hz common clock by 0.159 and a resampled view by 0.106, at middling energy. Reverses the within-session verdict. *n = 2 able-bodied* |
-| **C2** | Lower energy than standard AI | `06_energy_latency_report.py` | **SUPPORTED, larger than n = 1** — median **6.51×** at matched median accuracy (range 1.68–20.43×); **floor 1.68× in every able-bodied subject**. Estimated, not hardware-measured |
+| **C2** | Lower energy than standard AI | `06_energy_latency_report.py` | **SUPPORTED but input-dependent** — median **6.51×** at matched median accuracy on the full sensor set (range 1.68–20.43×, floor 1.68×), falling to **3.37× on EMG-only** and reversing in 2 of 10 subjects (V7). The edge is largest where the CNN is worst-served by dense multi-rate input. Estimated, not hardware-measured |
 | **C3** | Lower latency | `metrics/latency.py` | **NOT SUPPORTED** — 200 ms both |
 | — | *the goal: higher accuracy AND lower energy* | — | **HALF ACHIEVED** — the energy half, at *matched* accuracy. The SNN reaches the best CNN in only 3 of 12 subjects |
 
@@ -259,8 +259,9 @@ and `--max-test-windows` cap the others; test is the whole of A3 unless capped
 
 **Where the numbers stand** (n = 12, cross-session, calibrated inputs-only,
 median per-DOF R² — `RESULTS.md` §B): the SNN scores **0.517 ± 0.111** against
-the best CNN's 0.578 and is **6.51× cheaper at matched accuracy** (floor 1.68×,
-estimated); it reaches the best CNN in **3 of 12** subjects; **EMG-only beats
+the best CNN's 0.578 and is **6.51× cheaper at matched accuracy** on the full
+sensor set (floor 1.68×, estimated) — but only **3.37×** on EMG-only, where it
+reverses for 2 of 10 subjects, so the edge is input-dependent; it reaches the best CNN in **3 of 12** subjects; **EMG-only beats
 the full sensor set**, decisively so for amputees; cross-subject pretraining
 **fails** (−0.41); and calibration on a few seconds of the new session is still
 worth more than any architectural choice. `VALIDATION.md` §1 carries the

@@ -35,7 +35,7 @@ The pre-registered campaign of `VALIDATION.md`, run on Google Colab over
 **~270 h** (2026-09-04 → 09-20; the estimate was 80–140 h), **12 subjects × 3
 seeds**, one stage per design factor. Raw outputs live under `results/uni/` on
 the campaign Drive; the factor table is `summary.json`
-(sha256 `7c333aacbaadf086…`), figures in `results/uni/figures/`.
+(sha256 `5379cf8029239072…`), figures in `results/uni/figures/`.
 
 **Audit status — every pre-registered guard green** (`COLAB.md` §7–§8):
 `mismatches: []`, `non_finite_dropped: 0`, `not_run: []`, 12 subjects at 3
@@ -191,14 +191,76 @@ that person's own per-subject SNN:
 data does not substitute for the subject's own. This was the campaign's
 accuracy bet and it failed cleanly.
 
-### B.7 What the campaign settles
+### B.7 V7 — EMG-only: the energy advantage is contingent on the dense input
+
+Pre-registered in `VALIDATION.md` V7 **before this stage ran**, falsification
+criterion stated in the same breath. Run 2026-09-22; same 12 subjects × 3
+seeds, same gate, same metric, CNN re-swept at all six widths.
+
+**H1 (energy) is REFUTED.** The pre-registration said: if the EMG-only median
+matched ratio does not exceed the full-sensor 6.51×, "sparsity suits spike
+coding" is reported unsupported. It is **3.37×**.
+
+| | full sensors | EMG-only |
+|---|---|---|
+| matched pairs (able-bodied) | 8 / 10 | 8 / 10 |
+| ratio median | **6.51×** | **3.37×** |
+| ratio range | 1.68–20.43× | **0.52–17.30×** |
+| subjects where the matched CNN is *cheaper* | none | **2** — S5 (0.53×), S9 (0.52×) |
+| floor: cheapest CNN that is not less accurate | ≥1.68× in all ten | **0.52× — the floor claim does not survive** |
+
+**Why it failed is the useful part.** Removing the IMU makes the CNN far
+cheaper than it makes the SNN:
+
+| | full | EMG-only | saving |
+|---|---|---|---|
+| CNN ×0.06 | 1,756 nJ | 286 nJ | **6.1×** |
+| CNN ×0.5 | 20,995 nJ | 9,231 nJ | 2.3× |
+| SNN f4@1111 | ~1,026 nJ | ~550 nJ | 1.9× |
+
+The CNN's cost scales with input dimensionality (352 → 64 channels) and at
+small widths the input layer dominates. The SNN's does not: its cost is
+dominated by the **EMG branch, which fires on every one of the 222 ticks
+(duty 1.000)**, while the three IMU branches it shed fired only 29, 29 and 14
+times. *The SNN gave up its cheap branches and kept its expensive one.*
+
+The same asymmetry appears on accuracy — the ceiling gap **widens** from
++0.072 to +0.085, i.e. the CNN gained more from dropping the IMU than the SNN
+did. Taken together:
+
+> The full-sensor 6.51× was substantially **the conventional baseline being
+> badly served by dense, resampled multi-rate input**, not intrinsic spiking
+> efficiency. The spiking advantage is largest exactly where the comparator is
+> worst-served, and it shrinks by half — reversing outright in 2 of 10
+> subjects — on the sensor set that actually works better.
+
+**H2 (amputees) is SUPPORTED.** EMG-only is the only SNN configuration with
+positive cross-session accuracy for either amputee:
+
+| | S11 | S12 | group |
+|---|---|---|---|
+| full-sensor SNN | 0.1711 | **−0.3013** | −0.0651 ± 0.334 |
+| EMG-only SNN | **0.3577** | **0.2360** | **+0.2968 ± 0.086** |
+
+Neither amputee yields a matched pair, so **no energy ratio is quoted for
+them**. They also disagree on architecture: for S11 every CNN is more accurate
+than the SNN *and* the cheapest (×0.06, 286 nJ) is cheaper than it; for S12 the
+SNN beats every CNN width (ceiling gap −0.0347). At n = 2 that is a split
+decision, not a finding.
+
+**H3 (accuracy) is split as predicted.** EMG-only minus full-sensor SNN:
+able-bodied **+0.0294 ± 0.142** — the SD is five times the mean, so no effect —
+and amputee **+0.3620 ± 0.248**. Dropping the IMU does nothing for able-bodied
+subjects and rescues amputees, mirroring the CNN result in B.4.
+
+### B.8 What the campaign settles
 
 §1 defined the project's working conclusion as a conjunction: *"SNN cannot be
 used" = V2 ≤ ~2× **and** V3 holding **and** V6 failing.* At n = 12:
 
 | leg | outcome |
 |---|---|
-| V2 ≤ ~2× | **broken** — 3.7–6.5× median, floor 1.68× |
+| V2 ≤ ~2× | **broken on the full sensor set** — 3.7–6.5× median, floor 1.68× — but V7 shows it is input-dependent: 3.37× on EMG-only, reversing in 2 of 10 subjects |
 | V3 holds | **broken** — falls in 3 of 12 subjects |
 | V6 fails | **holds** — −0.41 R² |
 
@@ -209,6 +271,10 @@ requires saying so with the prominence the original claim had. What replaces it:
   matched cross-session accuracy** (floor 1.68×, pre-registered median 6.51×),
   and its edge is specifically **robustness to session shift**, not raw
   accuracy — within-session the CNN still wins.
+- **That advantage is contingent on the input, not on spiking itself (B.7).**
+  On EMG-only inputs — the sensor set that actually works better — it halves to
+  3.37× and reverses in 2 of 10 subjects. It is largest where the conventional
+  comparator is worst-served: dense, resampled, multi-rate input.
 - It does **not** buy accuracy: the SNN reaches the best CNN in only 3 of 12
   subjects, and cross-subject pretraining does not close the gap.
 - The dominant design factor is **neither** architecture nor encoding: it is

@@ -574,9 +574,9 @@ def print_protocol(f, metric):
     print("\n  * " + f["within_session_note"])
 
 
-def print_architecture(f):
-    _hdr(f"FACTOR 2  architecture: spiking vs conventional  (V2 V3)   gate |d| <= {f['gate']}, "
-         f"{f['protocol']}")
+def print_architecture(f, title=None):
+    _hdr(title or (f"FACTOR 2  architecture: spiking vs conventional  (V2 V3)   "
+                   f"gate |d| <= {f['gate']}, {f['protocol']}"))
     for s, e in sorted(f["subjects"].items()):
         v = e["verdict"]
         tag = "amputee" if s in AMPUTEE_SUBJECTS else "able-bodied"
@@ -637,9 +637,12 @@ def print_encoding(f):
 
 
 def print_architecture_emg(f):
-    _hdr("FACTOR 6  architecture x sensor set: EMG-only  (V7)   pre-registered "
-         "hypotheses H1/H3")
-    print_architecture(f)
+    # ONE header. print_architecture must not stamp its own "FACTOR 2 ...
+    # spiking vs conventional" over this block: V7's numbers are EMG-only and
+    # were being read as the full-sensor V2 result in the first real run.
+    print_architecture(f, title=(
+        f"FACTOR 6  architecture x sensor set: EMG-only  (V7)   gate |d| <= "
+        f"{f['gate']}, {f['protocol']}   pre-registered hypotheses H1/H2/H3"))
     print("\n  --- H3: EMG-only SNN minus that subject's FULL-sensor SNN")
     print(f"{'':28} {'able-bodied':>22}   {'amputee':>22}")
     b = f["snn_emg_vs_full"]

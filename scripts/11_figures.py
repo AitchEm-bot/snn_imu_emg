@@ -13,6 +13,7 @@ the pre-registered reductions already produced:
     fig3_sensors.png        V4     sensor arm minus full-sensor CNN, same width
     fig4_encoding.png       V5     C1 arms on the accuracy-energy plane
     fig5_training_data.png  V6     LOSO zero-shot vs the subject's own SNN
+    fig6_architecture_emg.png V7   the same plane again, on EMG-only inputs
 
 figures_manifest.json records the sha256 of the summary.json every figure was
 drawn from, and each PNG carries the same hash in its footer -- an edited or
@@ -118,7 +119,7 @@ def fig_protocol(f, metric, path, sha, dpi):
     return True, ""
 
 
-def fig_architecture(f, metric, path, sha, dpi):
+def fig_architecture(f, metric, path, sha, dpi, suptitle=None):
     """V2 V3: per subject, CNN widths and the SNN on the energy-accuracy plane,
     the +/-gate band shaded around the SNN score."""
     import matplotlib.pyplot as plt
@@ -162,8 +163,8 @@ def fig_architecture(f, metric, path, sha, dpi):
         ax.tick_params(labelsize=6.5)
     fig.supxlabel(ENERGY_LABEL, fontsize=8)
     fig.supylabel(f"{metric} (R$^2$)", fontsize=8)
-    fig.suptitle(f"V2 V3  architecture: spiking (star) vs conventional widths -- "
-                 f"gate |d| <= {gate}, band shaded", fontsize=10)
+    fig.suptitle(suptitle or (f"V2 V3  architecture: spiking (star) vs conventional "
+                              f"widths -- gate |d| <= {gate}, band shaded"), fontsize=10)
     fig.tight_layout(rect=(0.02, 0.03, 1, 0.96))
     _save(fig, path, sha, dpi)
     return True, ""
@@ -270,12 +271,23 @@ def fig_training_data(f, metric, path, sha, dpi):
     return True, ""
 
 
+def fig_architecture_emg(f, metric, path, sha, dpi):
+    """V7: the same energy-accuracy plane, EMG-only inputs. Same code as V2/V3
+    deliberately -- but NOT the same title: an EMG-only panel captioned
+    "V2 V3" would be read as the full-sensor result."""
+    gate = f.get("gate", 0.02)
+    return fig_architecture(f, metric, path, sha, dpi, suptitle=(
+        f"V7  architecture x sensor set: EMG-ONLY inputs -- spiking (star) vs "
+        f"conventional widths, gate |d| <= {gate}"))
+
+
 SPEC = (
     ("protocol", fig_protocol, "fig1_protocol.png"),
     ("architecture", fig_architecture, "fig2_architecture.png"),
     ("sensors", fig_sensors, "fig3_sensors.png"),
     ("encoding", fig_encoding, "fig4_encoding.png"),
     ("training_data", fig_training_data, "fig5_training_data.png"),
+    ("architecture_emg", fig_architecture_emg, "fig6_architecture_emg.png"),
 )
 
 
