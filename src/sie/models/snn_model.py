@@ -4,9 +4,36 @@ from __future__ import annotations
 import torch
 import torch.nn as nn
 
+import copy
+
 from .fusion import AsyncFusion
 from .readout import ClassificationReadout, LeakyIntegratorReadout
 from .snn_branches import SpikingBranch
+
+
+def apply_width_multiplier(cfg: dict, width: float = 1.0) -> dict:
+    """Scale every hidden layer by ``width``, mirroring the CNN's
+    ``width_multiplier`` so both architectures can be swept over the same
+    fractional range of their own nominal design (VALIDATION.md V8).
+
+    Only ``hidden`` lists move. Encoder-determined ``input`` sizes and the
+    18-DOF readout are fixed by the problem, not by capacity.
+
+    width == 1.0 returns the SAME OBJECT, untouched: the default path must be
+    bit-identical to every result measured before this existed, and the
+    cheapest way to guarantee that is to not run any code.
+    """
+    if float(width) == 1.0:
+        return cfg
+    out = copy.deepcopy(cfg)
+    scale = lambda hs: [max(1, int(round(h * width))) for h in hs]
+    for branch in out.get("branches", {}).values():
+        if "hidden" in branch:
+            branch["hidden"] = scale(branch["hidden"])
+    if "hidden" in out.get("fusion", {}):
+        out["fusion"]["hidden"] = scale(out["fusion"]["hidden"])
+    out["width_multiplier"] = float(width)
+    return out
 
 
 class MultiRateSNN(nn.Module):

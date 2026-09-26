@@ -53,7 +53,7 @@ def test_all_five_figures_from_a_full_tree(tmp_path):
     assert set(manifest["figures"]) == {"protocol", "architecture", "sensors",
                                         "encoding", "training_data"}
     # V7 lives in its own subtree, absent from this tree on purpose
-    assert set(manifest["skipped_factors"]) == {"architecture_emg"}
+    assert set(manifest["skipped_factors"]) == {"architecture_emg", "capacity"}
     for fname in manifest["figures"].values():
         png = figdir / fname
         assert png.exists() and png.stat().st_size > 0, fname
@@ -74,7 +74,7 @@ def test_unrun_factors_are_skipped_not_invented(tmp_path):
     assert set(manifest["figures"]) == {"protocol"}
     assert set(manifest["skipped_factors"]) == {"architecture", "sensors",
                                                 "encoding", "training_data",
-                                                "architecture_emg"}
+                                                "architecture_emg", "capacity"}
     assert all(v == "not run" for v in manifest["skipped_factors"].values())
 
 

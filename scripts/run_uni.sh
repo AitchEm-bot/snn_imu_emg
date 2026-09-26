@@ -24,6 +24,7 @@
 #   c1        temporal encoding / clock          V5      c1/s<S>_<arm>_<SD>.{json,io.json}
 #   pretrain  training data (cross-subject)      V6      pretrain_hold<S>/protocol.{io,both}.json
 #   emg       architecture x sensor set          V7      emg_only/{protocol,energy}_s<S>.seed<SD>*.json
+#   capacity  capacity frontier, both models     V8      capacity/{snn_w*,cnn_w1.0}/...
 #   collect   the factor table + figures         all     summary.json, figures/
 #
 # The pre-registered rules (VALIDATION.md section 2) are wired in here rather
@@ -71,8 +72,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 case "$STAGE" in
-  all|data|baseline|energy|modality|c1|pretrain|emg|collect) ;;
-  *) echo "unknown stage '$STAGE' (data|baseline|energy|modality|c1|pretrain|emg|collect)" >&2; exit 2 ;;
+  all|data|baseline|energy|modality|c1|pretrain|emg|capacity|collect) ;;
+  *) echo "unknown stage '$STAGE' (data|baseline|energy|modality|c1|pretrain|emg|capacity|collect)" >&2; exit 2 ;;
 esac
 
 want () { [ "$STAGE" = "all" ] || [ "$STAGE" = "$1" ]; }
@@ -362,6 +363,75 @@ if want emg; then
     done
   done
   queue "$QUEUES/emg_energy.txt" emg_energy
+fi
+
+
+# ------------------------------- 7b. FACTOR: CAPACITY FRONTIER, BOTH MODELS (V8)
+# The campaign characterised the CNN's accuracy-energy frontier at six widths
+# and the SNN's at ONE. Every matched pair therefore compares a point to a
+# curve, which is the only reason the gate/bracket/tie-break machinery exists.
+# This sweeps the SNN over the CNN's OWN six multipliers -- the same fractional
+# range of each architecture's nominal design, which also happens to be
+# parameter-matched to within 5% at x0.06 -- and adds the CNN at x1.0, its
+# designed size, which the campaign never ran. Result: seven points per
+# architecture and a frontier-vs-frontier comparison. Pre-registered as V8.
+#
+# Layout mirrors baseline+energy under capacity/<arm>/ so scripts/10 reuses the
+# same loaders per arm. SNN arms are scored SNN-only (nonexistent --cnn-models),
+# the CNN arm CNN-only (nonexistent --snn-checkpoint); both patterns are already
+# used by the c1 and modality stages.
+SNN_WIDTHS="${SIE_SNN_WIDTHS:-0.06 0.1 0.125 0.15 0.25 0.5}"
+if want capacity; then
+  echo; echo "### STAGE 7b: capacity frontier -- factor: capacity, both models (V8)"
+  echo "    SNN widths: $SNN_WIDTHS   (x1.0 already measured by stage 2)"
+  C="$OUT/capacity"; mkdir -p "$C"
+  : > "$QUEUES/capacity.txt"
+  for S in $SUBJECTS; do
+    for SD in $SEEDS; do
+      for W in $SNN_WIDTHS; do
+        d="$C/snn_w$W/s$S"
+        [ -f "$d/snn_s$SD/snn_training.json" ] || echo "\"$PY\" \"$ROOT/scripts/03_train_snn.py\" --subjects $S --seed $SD --encoder-config \"$ENC\" --width $W --out \"$d/snn_s$SD\" --max-windows $WINDOWS --max-val-windows $VAL_WINDOWS --epochs $EPOCHS --device cpu > \"$LOGS/s${S}_capsnn_w${W}_$SD.log\" 2>&1" >> "$QUEUES/capacity.txt"
+      done
+      # the CNN at its designed size -- the one width the campaign never ran
+      d="$C/cnn_w1.0/s$S"
+      [ -f "$d/cnn_s$SD/cnn_training.json" ] || echo "\"$PY\" \"$ROOT/scripts/04_train_cnn.py\" --subjects $S --seed $SD --encoder-config \"$ENC\" --out \"$d/cnn_s$SD\" --max-windows $WINDOWS --max-val-windows $VAL_WINDOWS --epochs $CNN_EPOCHS --width-sweep 1.0 > \"$LOGS/s${S}_capcnn_$SD.log\" 2>&1" >> "$QUEUES/capacity.txt"
+    done
+  done
+  queue "$QUEUES/capacity.txt" capacity
+
+  echo; echo "### STAGE 7c: score every capacity arm cross-session, both variants"
+  : > "$QUEUES/capacity_score.txt"
+  for S in $SUBJECTS; do
+    for SD in $SEEDS; do
+      for W in $SNN_WIDTHS; do
+        a="$C/snn_w$W"; d="$a/s$S"
+        for V in both io; do
+          [ -f "$a/protocol_s$S.seed$SD.$V.json" ] || echo "export OMP_NUM_THREADS=2 MKL_NUM_THREADS=2; \"$PY\" \"$ROOT/scripts/09_protocol_comparison.py\" --subjects $S --encoder-config \"$ENC\" $(variant_flag $V) --cnn-models \"$d/no_cnn\" --snn-checkpoint \"$d/snn_s$SD/models/snn.pt\" --max-windows $WINDOWS --out \"$a/protocol_s$S.seed$SD.$V.json\" > \"$LOGS/s${S}_capproto_w${W}_${SD}_$V.log\" 2>&1" >> "$QUEUES/capacity_score.txt"
+        done
+      done
+      a="$C/cnn_w1.0"; d="$a/s$S"
+      for V in both io; do
+        [ -f "$a/protocol_s$S.seed$SD.$V.json" ] || echo "export OMP_NUM_THREADS=2 MKL_NUM_THREADS=2; \"$PY\" \"$ROOT/scripts/09_protocol_comparison.py\" --subjects $S --encoder-config \"$ENC\" $(variant_flag $V) --cnn-models \"$d/cnn_s$SD/models\" --snn-checkpoint \"$d/no_snn.pt\" --max-windows $WINDOWS --out \"$a/protocol_s$S.seed$SD.$V.json\" > \"$LOGS/s${S}_capcnnproto_${SD}_$V.log\" 2>&1" >> "$QUEUES/capacity_score.txt"
+      done
+    done
+  done
+  queue "$QUEUES/capacity_score.txt" capacity_score
+
+  echo; echo "### STAGE 7d: capacity energy per (arm, subject, seed)"
+  : > "$QUEUES/capacity_energy.txt"
+  for S in $SUBJECTS; do
+    for SD in $SEEDS; do
+      for W in $SNN_WIDTHS; do
+        a="$C/snn_w$W"
+        # --cnn-dir points at stage 2's CNNs: they exist, and 06 needs a CNN side.
+        # Only the SNN block of this report is read by scripts/10 for the arm.
+        [ -f "$a/energy_s$S.seed$SD.json" ] || echo "\"$PY\" \"$ROOT/scripts/06_energy_latency_report.py\" --subjects $S --encoder-config \"$ENC\" --snn-dir \"$a/s$S/snn_s$SD\" --cnn-dir \"$OUT/s$S/cnn_s$SD\" --calibration-repetitions 1 --max-windows $WINDOWS --max-val-windows $VAL_WINDOWS --timing-batches 8 --timing-warmup 2 --out \"$a/energy_s$S.seed$SD.json\" > \"$LOGS/s${S}_capenergy_w${W}_$SD.log\" 2>&1" >> "$QUEUES/capacity_energy.txt"
+      done
+      a="$C/cnn_w1.0"
+      [ -f "$a/energy_s$S.seed$SD.json" ] || echo "\"$PY\" \"$ROOT/scripts/06_energy_latency_report.py\" --subjects $S --encoder-config \"$ENC\" --snn-dir \"$OUT/s$S/snn_s$SD\" --cnn-dir \"$a/s$S/cnn_s$SD\" --calibration-repetitions 1 --max-windows $WINDOWS --max-val-windows $VAL_WINDOWS --timing-batches 8 --timing-warmup 2 --out \"$a/energy_s$S.seed$SD.json\" > \"$LOGS/s${S}_capcnnenergy_$SD.log\" 2>&1" >> "$QUEUES/capacity_energy.txt"
+    done
+  done
+  queue "$QUEUES/capacity_energy.txt" capacity_energy
 fi
 
 # ------------------------------------------------------------- 8. COLLECT

@@ -31,7 +31,7 @@ REQUIRED_FLAGS = {
     "03_train_snn.py": ["--max-windows", "--max-val-windows", "--max-test-windows",
                         "--epochs", "--seed", "--out", "--calibration-repetitions",
                         "--no-resume", "--subjects", "--data-config",
-                        "--encoder-config", "--device"],
+                        "--encoder-config", "--device", "--width"],
     "04_train_cnn.py": ["--max-windows", "--max-val-windows", "--epochs",
                         "--width-sweep", "--out", "--calibration-repetitions",
                         "--no-resume", "--subjects", "--seed", "--data-config",

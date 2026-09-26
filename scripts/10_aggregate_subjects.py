@@ -68,6 +68,7 @@ FACTORS = (
     ("encoding", "temporal encoding / clock", "V5"),
     ("training_data", "training data: cross-subject", "V6"),
     ("architecture_emg", "architecture x sensor set: EMG-only", "V7"),
+    ("capacity", "capacity frontier, both architectures", "V8"),
 )
 AMPUTEE_SUBJECTS = {11, 12}          # DB8: 1-10 able-bodied, 11-12 transradial
 GATE = 0.02                          # energy.yaml fairness.max_r2_gap
@@ -443,6 +444,89 @@ def factor_architecture_emg(proto_emg, energy_emg, proto_full, full_block, metri
     return block
 
 
+def factor_capacity(results, arch_block, metric):
+    """V8: the accuracy-energy FRONTIER for both architectures over the same six
+    multipliers of their own nominal design, plus each one's x1.0.
+
+    This is what removes the need for the matched-pair machinery: with a curve
+    on both sides you compare frontiers directly instead of hunting for a CNN
+    that happens to land inside a 0.02 gate around a single SNN point.
+
+    x1.0 for the SNN and x0.06-x0.5 for the CNN already exist (stage 2) and are
+    read from the architecture block rather than re-run.
+    """
+    root = Path(results) / "capacity"
+    if not root.is_dir():
+        return None
+    snn, cnn = {}, {}
+    swept = 0
+
+    def arm_stats(d, pick_acc, pick_pj):
+        p_, e_ = load_protocol(d), load_energy(d)
+        acc, en = {}, {}
+        for sub, seeds in p_[HEADLINE].items():
+            a = _seed_mean(seeds, pick_acc)
+            if a is not None:
+                acc[sub] = a
+            pj = _mean([pick_pj(v) for v in e_.get(sub, {}).values()])
+            if pj is not None:
+                en[sub] = pj
+        if not acc:
+            return None
+        return {"accuracy": _group_stats(acc), "energy_pj": _group_stats(en),
+                "n_subjects": len(acc), "per_subject_accuracy": acc}
+
+    if root.is_dir():
+        for d in sorted(root.glob("snn_w*")):
+            m = re.fullmatch(r"snn_w([0-9.]+)", d.name)
+            if not (m and d.is_dir()):
+                continue
+            st_ = arm_stats(d,
+                            lambda q: _score(q.get("protocols", {}).get("calibrated"), "snn", metric),
+                            lambda v: v.get("snn_pj"))
+            if st_:
+                snn[m.group(1)] = st_
+                swept += 1
+        d = root / "cnn_w1.0"
+        if d.is_dir():
+            # 09 writes the width key as "%g", so 1.0 -> "1"; only one width was
+            # trained in this arm, so take whichever single entry is present.
+            def _only_cnn(entry, field):
+                node = (entry or {}).get("cnn") or {}
+                vals = [v.get(field) for v in node.values() if v]
+                return vals[0] if len(vals) == 1 else None
+            st_ = arm_stats(
+                d,
+                lambda q: _only_cnn(q.get("protocols", {}).get("calibrated"), metric),
+                lambda v: (list((v.get("cnn_pj") or {}).values()) or [None])[0])
+            if st_:
+                cnn["1.0"] = st_
+                swept += 1
+
+    if arch_block:
+        subs = arch_block["subjects"]
+        snn["1.0"] = {"accuracy": _group_stats({k: v["snn_score"] for k, v in subs.items()}),
+                      "energy_pj": _group_stats({k: v["snn_energy_pj"] for k, v in subs.items()}),
+                      "n_subjects": len(subs), "source": "stage 2 (campaign)"}
+        for w in sorted({r["width"] for v in subs.values() for r in v["rows"]}, key=float):
+            acc = {k: r["score"] for k, v in subs.items()
+                   for r in v["rows"] if r["width"] == w and r["score"] is not None}
+            en = {k: r["energy_pj"] for k, v in subs.items()
+                  for r in v["rows"] if r["width"] == w and r["energy_pj"] is not None}
+            if acc:
+                cnn[w] = {"accuracy": _group_stats(acc), "energy_pj": _group_stats(en),
+                          "n_subjects": len(acc), "source": "stage 2 (campaign)"}
+
+    if not swept or not snn or not cnn:
+        # a lone x1.0 SNN point plus stage 2's CNN widths is just V2 restated;
+        # the frontier claim requires arms this stage actually produced
+        return None
+    return {"metric": metric, "protocol": "calibrated_inputs_only",
+            "snn_frontier": snn, "cnn_frontier": cnn,
+            "note": "both architectures swept over the same fractional multipliers of "
+                    "their own nominal design; energy ESTIMATED, never hardware-measured"}
+
+
 def factor_sensors(proto, mod, metric):
     """V4: each sensor arm's CNN vs the full-sensor stage-2 CNN (seed-averaged),
     per width, per subject; grouped, amputees apart."""
@@ -611,6 +695,23 @@ def print_architecture(f, title=None):
               f"in {gs['n_snn_reaches_cnn']}/{len(gs['subjects'])} subjects")
 
 
+def print_capacity(f):
+    _hdr(f"FACTOR 7  capacity frontier, both architectures  (V8)   {f['protocol']}")
+    for name, front in (("SNN", f["snn_frontier"]), ("CNN", f["cnn_frontier"])):
+        print()
+        print(f"  --- {name} frontier (able-bodied)")
+        print(f"      {'width':>8} {'energy nJ':>10} {'median R2':>22}  n  source")
+        for w in sorted(front, key=float):
+            row = front[w]
+            a = (row["accuracy"] or {}).get("able-bodied")
+            e = (row["energy_pj"] or {}).get("able-bodied")
+            acc = _fmt(a["mean"], a["sd"], a["n"]) if a else "--"
+            print(f"      x{w:<7} {_fmt_e(e['mean'] if e else None):>10} {acc:>22}  "
+                  f"{row['n_subjects']:<2} {row.get('source', 'stage capacity')}")
+    print()
+    print("  " + f["note"])
+
+
 def print_sensors(f):
     _hdr("FACTOR 3  sensor set  (V4)    CNN, arm minus full-sensor CNN, same width")
     for variant, table in f["variants"].items():
@@ -717,6 +818,7 @@ def main() -> int:
         "training_data": factor_training_data(proto, pre, metric),
         "architecture_emg": factor_architecture_emg(proto_emg, energy_emg, proto,
                                                     architecture, metric),
+        "capacity": factor_capacity(results, architecture, metric),
     }
 
     print("=" * 78)
@@ -725,7 +827,8 @@ def main() -> int:
     printers = {"protocol": print_protocol, "architecture": print_architecture,
                 "sensors": print_sensors, "encoding": print_encoding,
                 "training_data": print_training_data,
-                "architecture_emg": print_architecture_emg}
+                "architecture_emg": print_architecture_emg,
+                "capacity": print_capacity}
     for key, name, claims in FACTORS:
         f = factors.get(key)
         if f is None:

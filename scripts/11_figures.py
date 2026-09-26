@@ -14,6 +14,7 @@ the pre-registered reductions already produced:
     fig4_encoding.png       V5     C1 arms on the accuracy-energy plane
     fig5_training_data.png  V6     LOSO zero-shot vs the subject's own SNN
     fig6_architecture_emg.png V7   the same plane again, on EMG-only inputs
+    fig7_capacity_frontier.png V8  both architectures' frontiers, one plane
 
 figures_manifest.json records the sha256 of the summary.json every figure was
 drawn from, and each PNG carries the same hash in its footer -- an edited or
@@ -281,6 +282,47 @@ def fig_architecture_emg(f, metric, path, sha, dpi):
         f"conventional widths, gate |d| <= {gate}"))
 
 
+def fig_capacity(f, metric, path, sha, dpi):
+    """V8: both architectures' accuracy-energy frontiers on one plane.
+
+    This is the figure that replaces the matched-pair apparatus: with a curve
+    on each side you read dominance off the plot instead of hunting for a CNN
+    inside a 0.02 gate."""
+    import matplotlib.pyplot as plt
+    fig_, ax = plt.subplots(figsize=(7.2, 5.0))
+    drew = False
+    for name, key, colour, marker in (("SNN (spiking)", "snn_frontier", "tab:green", "*"),
+                                      ("CNN (conventional)", "cnn_frontier", "0.35", "o")):
+        pts = []
+        for w, row in (f.get(key) or {}).items():
+            a = (row.get("accuracy") or {}).get("able-bodied")
+            e = (row.get("energy_pj") or {}).get("able-bodied")
+            if a and e and a.get("mean") is not None and e.get("mean") is not None:
+                pts.append((e["mean"] / 1000.0, a["mean"], a.get("sd") or 0.0, w))
+        if not pts:
+            continue
+        pts.sort()
+        drew = True
+        ax.errorbar([p_[0] for p_ in pts], [p_[1] for p_ in pts],
+                    yerr=[p_[2] for p_ in pts], marker=marker,
+                    ms=11 if marker == "*" else 6, lw=1.5, color=colour,
+                    capsize=3, label=name)
+        for x, y, _, w in pts:
+            ax.annotate(f"x{w}", (x, y), fontsize=6.5, color=colour,
+                        textcoords="offset points", xytext=(4, 5))
+    if not drew:
+        return False, "no frontier points"
+    ax.set_xscale("log")
+    ax.set_xlabel(ENERGY_LABEL, fontsize=8)
+    ax.set_ylabel(f"{metric} (R$^2$), calibrated inputs-only")
+    ax.grid(color="0.93")
+    ax.legend(fontsize=8)
+    fig_.suptitle("V8  capacity frontiers -- same fractional multipliers of each "
+                  "architecture's nominal design")
+    _save(fig_, path, sha, dpi)
+    return True, ""
+
+
 SPEC = (
     ("protocol", fig_protocol, "fig1_protocol.png"),
     ("architecture", fig_architecture, "fig2_architecture.png"),
@@ -288,6 +330,7 @@ SPEC = (
     ("encoding", fig_encoding, "fig4_encoding.png"),
     ("training_data", fig_training_data, "fig5_training_data.png"),
     ("architecture_emg", fig_architecture_emg, "fig6_architecture_emg.png"),
+    ("capacity", fig_capacity, "fig7_capacity_frontier.png"),
 )
 
 

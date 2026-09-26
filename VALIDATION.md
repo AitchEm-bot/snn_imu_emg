@@ -66,6 +66,7 @@ move.
 | **V5** | encoding | the fast clock *does* matter cross-session (74 Hz costs ~0.08) | **CONFIRMED (n = 2 able-bodied).** Multi-rate 0.666 vs 74 Hz 0.508 (−0.159) and resampled 0.560 (−0.106), at middling energy — dominated by neither control. Overturns §5's within-session verdict. Weak evidence: two subjects (B.5) |
 | **V6** | training data | cross-subject data is the largest untried lever | **REFUTED decisively.** LOSO zero-shot 0.103 vs own 0.517 → **−0.414 ± 0.186**, negative in all twelve subjects (B.6) |
 | **V7** | architecture × sensor set | *(added 2026-09-21)* the SNN's energy edge grows on sparse EMG-only input | **H1 REFUTED**: 3.37× vs the full-sensor 6.51×, and it reverses in 2 of 10 subjects (0.52×). The edge was the CNN being penalised by dense multi-rate input, not spiking efficiency. **H2 supported**: EMG-only is the only SNN config with positive amputee accuracy (B.7) |
+| **V8** | capacity | *(added 2026-09-26)* the SNN frontier was measured at one point against the CNN's six | **PRE-REGISTERED, not yet run.** Both architectures swept over the same six multipliers of their own nominal design, plus CNN ×1.0; replaces matched-pair gymnastics with frontier-vs-frontier |
 
 ### V7 — architecture × sensor set (pre-registered 2026-09-21, **SETTLED 2026-09-22**)
 
@@ -120,6 +121,62 @@ under rule 5, not on the one-seed modality figures.
 never pooled, energy always labelled estimated. Reporting follows B.2: quote
 the **floor** (cheapest CNN that is not less accurate) plus the pre-registered
 median and its range — never a lone maximum.
+
+### V8 — capacity frontier, both architectures (PRE-REGISTERED 2026-09-26, not yet run)
+
+The campaign characterised the CNN's accuracy–energy frontier at **six** widths
+and the SNN's at **one**. Every matched pair therefore compares a point to a
+curve, and the gate/bracket/tie-break machinery of rule 3 exists only to make
+that possible. This declares the run that removes it.
+
+**Design.** The SNN is swept over the CNN's **own six multipliers** — ×0.06,
+×0.1, ×0.125, ×0.15, ×0.25, ×0.5 — applied to its nominal hidden widths
+(`emg [256,128]`, `acc/gyro [128,64]`, `mag [64,32]`, `fusion [128]`), so both
+architectures span the same fractional range of their own design. That also
+lands them parameter-matched to within 5 % at ×0.06 (SNN 4,879 vs CNN 4,638)
+and within 2× across the range. The **CNN is additionally run at ×1.0**
+(343,698 parameters), its designed size, which the campaign never ran. Result:
+seven points per architecture. 12 subjects × 3 seeds, all §2 rules unchanged.
+
+**Hypotheses, before any swept SNN result exists:**
+
+- **H1 (downward capacity is free).** SNN accuracy at ×0.5 is within 0.02 of
+  ×1.0, so halving capacity improves the energy ratio at no accuracy cost.
+  Prior: A.15 found halving the encoder receptive fields cost **no** accuracy
+  at two-thirds the energy, i.e. the model does not use the capacity it has.
+- **H2 (the frontiers cross).** In the low-energy region the SNN frontier lies
+  above the CNN's; at high energy the CNN's lies above. Dominance is regional,
+  not global.
+- **H3 (the apparatus becomes unnecessary).** With seven points per
+  architecture, regional dominance is readable directly from the frontier plot,
+  and the 0.02 gate is no longer load-bearing for the energy claim.
+
+**Falsification, declared now:**
+
+- H1 fails if ×0.5 accuracy is **more than 0.02 below** ×1.0 — reported as
+  "the campaign configuration is already at its own efficiency frontier",
+  which validates rather than overturns the published choice.
+- H2 fails if either frontier dominates at **every** energy; that is reported
+  as-is and is a cleaner result than a crossing.
+
+**Effect on already-settled claims, declared before the numbers exist.**
+V2 and V3 stay **frozen as published** — the capacity arms are reported as
+their own factor, not folded back into them. But adding CNN ×1.0 may make it
+the new best CNN for some subjects, which would change the V3 ceiling gap. If
+so, that recomputation is reported explicitly as an amendment alongside the
+original, in both directions, and the original verdict is not quietly
+overwritten.
+
+**Partial-information disclosure.** Unlike V7 this is not close to blind: the
+CNN's six widths and the SNN's ×1.0 are already measured and published. What
+is unknown is every swept SNN point and CNN ×1.0. The known points are reused
+rather than re-run, so they cannot be re-rolled.
+
+**Bit-identity gate.** The SNN width multiplier
+(`sie.models.snn_model.apply_width_multiplier`) returns the *same config
+object* at ×1.0, so the default path executes no new code. This stage may not
+run until a ×1.0 training run is verified to reproduce the campaign
+bit-identically; a silent change there would invalidate V2 and V3.
 
 **The "SNN cannot be used" conclusion was defined here as the conjunction of
 V2 ≤ ~2×, V3 holding, and V6 failing. Two of those three legs broke, so the

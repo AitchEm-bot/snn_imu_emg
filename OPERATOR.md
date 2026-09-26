@@ -52,7 +52,7 @@ Repo: `https://github.com/AitchEm-bot/snn_imu_emg` (main branch).
   many jobs each stage still has pending and runs nothing.
 - Then run **one stage cell** — the first stage whose pending count is
   non-zero, in this fixed order (it is also the scientific priority order):
-  `data → baseline → energy → modality → c1 → pretrain → collect`.
+  `data → baseline → energy → modality → c1 → pretrain → emg → capacity → collect`.
 - Keep the tab open. Before closing a session: run the verify-Drive cell and
   confirm `sync_log.txt` shows a sync within ~10 minutes.
 - Everything is resumable: results sync to Drive every 10 min and at exit;
@@ -61,38 +61,44 @@ Repo: `https://github.com/AitchEm-bot/snn_imu_emg` (main branch).
   cells 1–4, re-run the same stage cell.
 - Knobs are environment variables on the command line only (e.g.
   `!SIE_JOBS=3 bash scripts/run_colab.sh --stage pretrain`). `SIE_SUBJECTS`
-  may subset the per-subject stages (`data/baseline/energy/modality`) to
+  may subset the per-subject stages (`data/baseline/energy/modality/emg/capacity`) to
   split work across sessions — never `pretrain` (rule 5).
 
-## Current state (as of 2026-09-21 — verify with the dry-run, which is ground truth)
+## Current state (as of 2026-09-26 — verify with the dry-run, which is ground truth)
 
-- **The main campaign is COMPLETE.** Stages `data` → `pretrain` all finished
-  for 12 subjects × 3 seeds (~270 h, 2026-09-04 → 09-20). Results are written
-  up in `RESULTS.md` §B and audited (all guards green).
-- **One stage remains: `emg`** (notebook cell 10b) — the EMG-only SNN + CNN,
-  pre-registered as **V7** in `VALIDATION.md`. It exists because the campaign
-  found EMG-only beats the full sensor set, and is the *only* sensor set that
-  works for amputees, but that ablation was CNN-only — so the configuration it
-  implies was never measured. Expect **~12–20 h** (EMG-only is ~3× lighter
-  than the full model: one SNN branch instead of four).
-- The subject-5 NaN incident is resolved and its recovery is done; see
-  `ANOMALIES.md` for the record.
+- **The main campaign and the EMG-only stage are COMPLETE.** Stages `data` →
+  `emg` all finished for 12 subjects × 3 seeds. Results are written up in
+  `RESULTS.md` §B and audited (all guards green).
+- **One stage remains: `capacity`** (notebook cell 10c) — the SNN capacity
+  sweep, pre-registered as **V8** in `VALIDATION.md`. It exists because the
+  campaign measured the CNN's accuracy–energy curve at six widths and the
+  SNN's at a single point, so every comparison pits a point against a curve.
+  This sweeps the SNN over the CNN's own six multipliers and adds the CNN at
+  ×1.0, giving seven points per architecture.
+- **Expect 5–9 sessions.** This is the longest stage in the project. The SNN's
+  forward pass is a 222-tick loop bound by per-step dispatch rather than layer
+  size, so small models are barely faster: ×0.06 measures 264 s/epoch against
+  ×1.0's ~350. Compute units are not the constraint — CPU high-RAM burns about
+  0.14 units/hour, so the whole stage costs roughly 15–30 units.
+- Do **not** reduce the subject count to save time. A 4-subject frontier point
+  can land 0.21 R² away from the 12-subject value, which would make the result
+  uninterpretable.
 
-### Running the `emg` stage — the only work left
+### Running the `capacity` stage — the only work left
 
 1. Get the updated code. The setup runs from a GitHub ZIP
    (`/content/snn_imu_emg-main`), so `git pull` does not exist there:
-   re-download the repo ZIP from GitHub main (or switch to the notebook's
-   clone cell) and re-run cells 1–4. The test suite must pass.
-2. Run notebook **cell 10b** (`--stage emg`). Nothing needs deleting; no
-   previous result is touched — the stage writes to a fresh
-   `results/uni/emg_only/` subtree.
-3. Then re-run **cell 11** (`collect`) to regenerate `summary.json` and the
-   figures with the new V7 block, and cell 12 to view them.
-4. Report back: the printed **FACTOR 6** block, specifically the line reading
-   `H1 SUPPORTED` or `H1 NOT supported`. Either outcome is a result — V7's
-   falsification criterion was written down before the stage ran, and a
-   "NOT supported" verdict gets reported exactly as loudly.
+   re-download the repo ZIP from GitHub main and re-run cells 1–4. The test
+   suite must pass.
+2. Run notebook **cell 10c** (`--stage capacity`), across as many sessions as
+   it takes. Nothing needs deleting; it writes to a fresh
+   `results/uni/capacity/` subtree and touches no existing result.
+3. After the first hour, check the pace: count the `(n/total)` lines printed,
+   divide elapsed time by jobs finished, and report the projection. If it
+   projects beyond ~10 sessions, say so rather than pushing on.
+4. When it finishes, run **cell 11** (`collect`) and **cell 12** (figures).
+5. Report back the printed **FACTOR 7** block — the two frontiers. Either
+   outcome is a result; V8's falsification criteria were written before it ran.
 
 ## Event → action table
 

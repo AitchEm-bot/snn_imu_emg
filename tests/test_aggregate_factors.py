@@ -121,7 +121,7 @@ def test_factor_table_is_produced_under_the_rules(tree):
     assert s["research_question"].startswith("Which design factors govern")
     assert s["metric"] == "median_per_dof" and s["headline_variant"] == "io"
     # V7 (EMG-only) has its own subtree and is absent from this tree on purpose
-    assert s["not_run"] == ["architecture_emg"]
+    assert s["not_run"] == ["architecture_emg", "capacity"]
     f = s["factors"]
 
     # FACTOR 1 -- seeds averaged within subject, groups never pooled
@@ -199,8 +199,8 @@ def test_unrun_stages_are_reported_not_invented(tmp_path):
     proc, s = run(tmp_path)
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert set(s["not_run"]) == {"architecture", "sensors", "encoding",
-                                 "training_data", "architecture_emg"}
-    assert proc.stdout.count("not run") == 5
+                                 "training_data", "architecture_emg", "capacity"}
+    assert proc.stdout.count("not run") == 6
 
 
 def test_empty_results_dir_fails_loudly(tmp_path):
@@ -267,6 +267,60 @@ def test_v7_absent_is_reported_not_invented(tree):
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "architecture_emg" in s["not_run"]
     assert "FACTOR 6" in proc.stdout
+
+
+
+def build_capacity_subtree(root: Path):
+    """V8's capacity/ subtree: one arm per swept SNN width plus the CNN at x1.0,
+    each laid out like baseline+energy so the same loaders apply."""
+    for w, snn in (("0.06", 0.55), ("0.5", 0.63)):
+        a = root / "capacity" / f"snn_w{w}"
+        for sd in (1, 2):
+            _w(a / f"protocol_s1.seed{sd}.io.json",
+               proto_payload(snn, {}, calibrate_targets=False))
+            _w(a / f"energy_s1.seed{sd}.json",
+               {"snn": {"energy_pj_per_prediction_45nm": 300_000.0 if w == "0.06" else 700_000.0,
+                        "total_synops_per_prediction": 1.0, "counted_whole_test_set": True},
+                "comparisons": []})
+    a = root / "capacity" / "cnn_w1.0"
+    for sd in (1, 2):
+        _w(a / f"protocol_s1.seed{sd}.io.json",
+           proto_payload(None, {"1": 0.82}, calibrate_targets=False))
+        _w(a / f"energy_s1.seed{sd}.json",
+           {"snn": {"energy_pj_per_prediction_45nm": 1_000_000.0,
+                    "total_synops_per_prediction": 1.0, "counted_whole_test_set": True},
+            "comparisons": [{"cnn_width": "1", "cnn_energy_pj_45nm": 70_000_000.0}]})
+
+
+def test_v8_capacity_builds_both_frontiers(tree):
+    """Seven points per architecture: the swept arms plus the campaign's own
+    x1.0 SNN and x0.06-x0.5 CNNs, reused rather than re-run."""
+    build_capacity_subtree(tree)
+    proc, s = run(tree)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "capacity" not in s["not_run"]
+    f = s["factors"]["capacity"]
+
+    snn, cnn = f["snn_frontier"], f["cnn_frontier"]
+    # swept arms plus x1.0 carried over from stage 2
+    assert set(snn) == {"0.06", "0.5", "1.0"}
+    assert snn["1.0"]["source"].startswith("stage 2")
+    assert snn["0.06"]["accuracy"]["able-bodied"]["mean"] == pytest.approx(0.55)
+    assert snn["0.06"]["energy_pj"]["able-bodied"]["mean"] == pytest.approx(300_000.0)
+    # the CNN gains x1.0 on top of the campaign's widths
+    assert "1.0" in cnn and set(cnn) >= {"0.06", "0.25", "0.5", "1.0"}
+    assert cnn["1.0"]["accuracy"]["able-bodied"]["mean"] == pytest.approx(0.82)
+    assert cnn["0.06"]["source"].startswith("stage 2")
+    assert "FACTOR 7" in proc.stdout and "frontier" in proc.stdout
+
+
+def test_v8_absent_is_not_faked_from_the_campaign_alone(tree):
+    """Without the capacity stage there is still ONE SNN point and six CNN
+    widths in the tree -- that is V2 restated, not a frontier, and must report
+    as not run."""
+    proc, s = run(tree)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "capacity" in s["not_run"]
 
 
 def test_non_finite_values_are_dropped_counted_and_fail_the_run(tree):

@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from sie import pipeline                                    # noqa: E402
 from sie.metrics.regression import regression_report        # noqa: E402
-from sie.models.snn_model import MultiRateSNN               # noqa: E402
+from sie.models.snn_model import MultiRateSNN, apply_width_multiplier  # noqa: E402
 from sie.train.loops import fit, run_epoch                   # noqa: E402
 
 
@@ -35,6 +35,10 @@ def main() -> int:
     ap.add_argument("--data-config", type=Path, default=ROOT / "configs" / "data.yaml")
     ap.add_argument("--encoder-config", type=Path, default=ROOT / "configs" / "encoders.yaml")
     ap.add_argument("--snn-config", type=Path, default=ROOT / "configs" / "snn.yaml")
+    ap.add_argument("--width", type=float, default=1.0,
+                    help="scale every hidden layer (capacity sweep, VALIDATION.md V8). "
+                         "1.0 = the nominal architecture and is bit-identical to not "
+                         "passing the flag at all.")
     ap.add_argument("--cache-dir", type=Path, default=ROOT / "data" / "interim")
     # Budgets are per split. --max-windows caps TRAINING only; test defaults to the
     # whole held-out acquisition because that is the reported number, and val is
@@ -82,6 +86,10 @@ def main() -> int:
             args.calibration_repetitions)
     encoder_cfg = yaml.safe_load(args.encoder_config.read_text(encoding="utf-8"))
     snn_cfg = yaml.safe_load(args.snn_config.read_text(encoding="utf-8"))
+    # Applied HERE, before anything reads the config: the model is built from it
+    # and the checkpoint stores it, so scripts/06 and 09 rebuild at the right
+    # width with no changes of their own.
+    snn_cfg = apply_width_multiplier(snn_cfg, args.width)
 
     if args.epochs is not None:
         snn_cfg["train"]["epochs"] = args.epochs
