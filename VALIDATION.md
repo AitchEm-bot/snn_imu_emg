@@ -35,6 +35,7 @@ factor, read accuracy and energy", and so that any outcome answers it. The run
 | **sensor set** | 10, 13 | V4 | the IMU carries the signal (EMG adds ~0.02) | **refuted and inverted: EMG-only ≥ full everywhere; for amputees EMG-only is worth +0.63** | `modality` |
 | **training data** | 8; cross-subject untested | V6 | optimum 8,000 windows; other people's data untested | **cross-subject fails: LOSO zero-shot −0.41 R², negative in all 12** | `pretrain` |
 | **architecture × sensor set** | 10, 16 | V7 | *(opened by V4)* untested | **the energy edge is input-dependent: 3.37× on EMG-only vs 6.51× full, reversing in 2/10; but EMG-only is the only SNN config with positive amputee accuracy** | `emg` |
+| **capacity** | 14, 16 | V8 | *(opened by B.2)* one SNN point vs six CNN widths | **the SNN peaks at ×0.25, not ×1.0, in all ten able-bodied subjects; matched ratios become 56–164× and the ceiling closes to 0.0118** | `capacity` |
 
 The words doing the abstraction, so nobody tightens them later: *design
 factors* is an open list; *estimated* honours rule 8 below; *a spiking
@@ -60,13 +61,13 @@ move.
 | # | factor | claim going in (n = 1) | **verdict at n = 12** |
 |---|---|---|---|
 | **V1** | protocol | within-session overstates cross-session by ~0.7 R²; input-side calibration recovers most of the median | **CONFIRMED, smaller and asymmetric.** Drop is ~0.50 (SNN) / ~0.64 (CNN ×0.06). New: under strict the SNN holds 0.328 while every CNN collapses (best 0.241) — the SNN's edge is session robustness, not accuracy (B.1) |
-| **V2** | architecture | tuned SNN uses **≈1.8×** less estimated energy at matched median accuracy | **CONFIRMED and larger: median 6.51×** (range 1.68–20.43×, 8/10 able-bodied matched). The n = 1 figure was depressed by a single-seed CNN. Point estimate is tie-break-sensitive (3.66–6.62×); the robust floor is **1.68× in every able-bodied subject** (B.2). **Qualified by V7:** input-dependent — 3.37× on EMG-only, floor lost |
-| **V3** | architecture | no SNN configuration reaches the CNN's best accuracy | **DEAD by its own criterion.** SNN within 0.02 of the best CNN in 3 of 12 subjects, beating it outright in 2 (S3, S8). Mean ceiling gap still +0.072 ± 0.069 (B.3) |
+| **V2** | architecture | tuned SNN uses **≈1.8×** less estimated energy at matched median accuracy | **CONFIRMED and larger: median 6.51×** (range 1.68–20.43×, 8/10 able-bodied matched). The n = 1 figure was depressed by a single-seed CNN. Point estimate is tie-break-sensitive (3.66–6.62×); the robust floor is **1.68× in every able-bodied subject** (B.2). **Qualified by V7** (input-dependent, 3.37× on EMG-only) and **superseded by V8**: 56–164× once both architectures are swept over capacity |
+| **V3** | architecture | no SNN configuration reaches the CNN's best accuracy | **DEAD by its own criterion.** SNN within 0.02 of the best CNN in 3 of 12 subjects, beating it outright in 2 (S3, S8). Mean ceiling gap still +0.072 ± 0.069 at the nominal point (B.3). **Superseded by V8:** with both architectures swept, the gap is 0.0118 — inside the gate, i.e. gone at the group level |
 | **V4** | sensors | EMG adds only ~0.02 R² given the IMU; 8 IMUs ≈ 16 | **REFUTED, and inverted for amputees.** EMG-only beats the full sensor set for able-bodied at every width; 8 IMUs are worse, not equal. **Amputees: every IMU-bearing model is negative; EMG-only is worth +0.63 R²** — present in both amputees independently (B.4) |
 | **V5** | encoding | the fast clock *does* matter cross-session (74 Hz costs ~0.08) | **CONFIRMED (n = 2 able-bodied).** Multi-rate 0.666 vs 74 Hz 0.508 (−0.159) and resampled 0.560 (−0.106), at middling energy — dominated by neither control. Overturns §5's within-session verdict. Weak evidence: two subjects (B.5) |
 | **V6** | training data | cross-subject data is the largest untried lever | **REFUTED decisively.** LOSO zero-shot 0.103 vs own 0.517 → **−0.414 ± 0.186**, negative in all twelve subjects (B.6) |
 | **V7** | architecture × sensor set | *(added 2026-09-21)* the SNN's energy edge grows on sparse EMG-only input | **H1 REFUTED**: 3.37× vs the full-sensor 6.51×, and it reverses in 2 of 10 subjects (0.52×). The edge was the CNN being penalised by dense multi-rate input, not spiking efficiency. **H2 supported**: EMG-only is the only SNN config with positive amputee accuracy (B.7) |
-| **V8** | capacity | *(added 2026-09-26)* the SNN frontier was measured at one point against the CNN's six | **PRE-REGISTERED, not yet run.** Both architectures swept over the same six multipliers of their own nominal design, plus CNN ×1.0; replaces matched-pair gymnastics with frontier-vs-frontier |
+| **V8** | capacity | *(added 2026-09-26)* the SNN frontier was measured at one point against the CNN's six | **H1/H2/H3 ALL SUPPORTED.** SNN accuracy peaks at ×0.25, not ×1.0 — in all ten able-bodied subjects. Matched ratios become **56–164×** (vs 6.51×) and the ceiling closes to **0.0118**, inside the gate. The campaign had measured the SNN at its worst operating point (B.8) |
 
 ### V7 — architecture × sensor set (pre-registered 2026-09-21, **SETTLED 2026-09-22**)
 
@@ -122,7 +123,28 @@ never pooled, energy always labelled estimated. Reporting follows B.2: quote
 the **floor** (cheapest CNN that is not less accurate) plus the pre-registered
 median and its range — never a lone maximum.
 
-### V8 — capacity frontier, both architectures (PRE-REGISTERED 2026-09-26, not yet run)
+### V8 — capacity frontier, both architectures (pre-registered 2026-09-26, **SETTLED 2026-09-26**)
+
+> **VERDICT: H1 SUPPORTED (more strongly than stated) · H2 SUPPORTED ·
+> H3 SUPPORTED.** Evidence `RESULTS.md` §B.8. H1 asked only whether ×0.5 stayed
+> within 0.02 of ×1.0; in fact **accuracy peaks at ×0.25 and declines toward
+> ×1.0**, so the nominal configuration is the least accurate *and* most
+> expensive point on its own frontier, in **all ten** able-bodied subjects
+> (gains +0.024 to +0.160). H2 held: the frontiers cross — the SNN dominates
+> the low-energy region, the CNN the high-accuracy end. H3 held: the gate stops
+> being load-bearing, because dominance is now readable directly.
+>
+> Two consequences for already-published claims, reported here rather than
+> silently folded in. **V2's magnitude**: matched ratios become **56–164×**
+> against the published 6.51×, because that figure measured one badly-chosen
+> operating point, not the architecture. **V3's ceiling**: adding CNN ×1.0 does
+> make it the new best CNN (0.596) exactly as declared possible below, but the
+> best SNN (×0.25, 0.584) is **0.0118** behind it — inside the gate. The
+> ceiling is therefore gone at the **group** level, not merely in 3 of 12
+> subjects. Per the declaration below, §B.2 and §B.3 are left standing as
+> measurements of the nominal configuration and are **amended, not
+> overwritten**; §B.8 supersedes them for any claim about what the two
+> architectures can achieve.
 
 The campaign characterised the CNN's accuracy–energy frontier at **six** widths
 and the SNN's at **one**. Every matched pair therefore compares a point to a

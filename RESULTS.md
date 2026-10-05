@@ -253,15 +253,93 @@ able-bodied **+0.0294 ± 0.142** — the SD is five times the mean, so no effect
 and amputee **+0.3620 ± 0.248**. Dropping the IMU does nothing for able-bodied
 subjects and rescues amputees, mirroring the CNN result in B.4.
 
-### B.8 What the campaign settles
+### B.8 V8 — capacity: the campaign measured the SNN at its worst operating point
+
+Pre-registered in `VALIDATION.md` V8 **before this stage ran**, with its
+falsification criteria stated in the same breath. Run 2026-09-26; both
+architectures swept over the same six fractional multipliers of their own
+nominal design, plus each one's ×1.0. 12 subjects × 3 seeds, all §2 rules
+unchanged. Guards green (`mismatches: []`, `non_finite_dropped: 0`).
+
+| | SNN energy | SNN median R² | | CNN energy | CNN median R² |
+|---|---|---|---|---|---|
+| ×0.06 | 61 nJ | 0.507 ± 0.099 | | 1,756 nJ | 0.337 ± 0.210 |
+| ×0.1 | 108 nJ | 0.554 ± 0.098 | | 2,771 nJ | 0.444 ± 0.195 |
+| ×0.125 | 128 nJ | 0.573 ± 0.102 | | 3,765 nJ | 0.491 ± 0.147 |
+| ×0.15 | 152 nJ | 0.566 ± 0.114 | | 4,798 nJ | 0.482 ± 0.172 |
+| ×0.25 | 248 nJ | **0.584 ± 0.107** | | 8,519 nJ | 0.556 ± 0.136 |
+| ×0.5 | 487 nJ | 0.553 ± 0.120 | | 20,995 nJ | 0.578 ± 0.128 |
+| ×1.0 | 1,026 nJ | 0.517 ± 0.111 | | 57,818 nJ | **0.596 ± 0.123** |
+
+**H1 SUPPORTED, and more strongly than hypothesised.** The pre-registration
+asked only whether ×0.5 stayed within 0.02 of ×1.0. In fact **SNN accuracy
+peaks at ×0.25 and declines toward ×1.0**: the nominal configuration — the one
+every number in §B.1–B.7 was measured on — is simultaneously the *least
+accurate* point on its own frontier (0.517) and the *most expensive*
+(1,026 nJ). This holds in **every single able-bodied subject**: all ten peak
+below ×1.0, gains +0.024 to +0.160, peak widths clustering at ×0.125–×0.25.
+
+| subject | best width | best | at ×1.0 | gain |
+|---|---|---|---|---|
+| S1 | ×0.15 | 0.7156 | 0.6610 | +0.055 |
+| S2 | ×0.25 | 0.7266 | 0.6647 | +0.062 |
+| S3 | ×0.25 | 0.5584 | 0.4824 | +0.076 |
+| S4 | ×0.25 | 0.5851 | 0.4248 | **+0.160** |
+| S5 | ×0.15 | 0.6221 | 0.5622 | +0.060 |
+| S6 | ×0.25 | 0.6270 | 0.5085 | +0.119 |
+| S7 | ×0.125 | 0.7045 | 0.6445 | +0.060 |
+| S8 | ×0.1 | 0.4536 | 0.3733 | +0.080 |
+| S9 | ×0.125 | 0.4783 | 0.4543 | +0.024 |
+| S10 | ×0.25 | 0.4889 | 0.3934 | +0.096 |
+
+The mechanism is ordinary over-parameterisation: 160,018 parameters against
+8,000 training windows is roughly twenty parameters per sample, and the excess
+capacity is spent fitting session-specific structure that does not transfer.
+That is consistent with B.1 (the SNN's edge is session robustness) and with
+A.15 (halving the encoder receptive fields cost no accuracy).
+
+**The energy result changes by more than an order of magnitude.** Matching each
+SNN operating point to the accuracy-matched CNN inside the same 0.02 gate:
+
+| SNN | matched CNN | ratio |
+|---|---|---|
+| ×0.06 (61 nJ, 0.507) | ×0.125 (3,765 nJ, 0.491) | 61.9× |
+| ×0.1 (108 nJ, 0.554) | ×0.25 (8,519 nJ, 0.556) | 78.9× |
+| ×0.125 (128 nJ, 0.573) | ×0.5 (20,995 nJ, 0.578) | **163.7×** |
+| ×0.15 (152 nJ, 0.566) | ×0.25 (8,519 nJ, 0.556) | 56.2× |
+| ×0.25 (248 nJ, 0.584) | ×0.5 (20,995 nJ, 0.578) | 84.7× |
+
+> **56×–164×**, against the **6.51×** of B.2. The published figure was not
+> wrong as a measurement; it was a measurement of one badly-chosen operating
+> point. Estimated, not hardware-measured.
+
+**V3's ceiling is gone at the group level, not merely in 3 of 12 subjects.**
+Adding CNN ×1.0 does make it the new best CNN (0.596), exactly as the
+pre-registration warned it might. But the best SNN (×0.25, 0.584) now sits
+**0.0118** below it — inside the 0.02 gate. The ceiling reported in B.3 was an
+artefact of comparing the SNN only at its worst point.
+
+**What this does NOT show.** It is not evidence that spiking computation is
+intrinsically efficient; B.7 already established that the advantage shrinks by
+half on EMG-only input, because the CNN is the one penalised by dense
+resampled multi-rate input. V8 says the *magnitude* of the published advantage
+was set by an arbitrary choice of operating point on one side of the
+comparison.
+
+**Status of B.2/B.3.** Those sections remain correct as measurements of the
+nominal configuration and are left as published. They should no longer be
+quoted as *the* architecture result; B.8 supersedes them for any claim about
+what the two architectures can achieve.
+
+### B.9 What the campaign settles
 
 §1 defined the project's working conclusion as a conjunction: *"SNN cannot be
 used" = V2 ≤ ~2× **and** V3 holding **and** V6 failing.* At n = 12:
 
 | leg | outcome |
 |---|---|
-| V2 ≤ ~2× | **broken on the full sensor set** — 3.7–6.5× median, floor 1.68× — but V7 shows it is input-dependent: 3.37× on EMG-only, reversing in 2 of 10 subjects |
-| V3 holds | **broken** — falls in 3 of 12 subjects |
+| V2 ≤ ~2× | **broken, and by far more than first measured** — 6.5× at the nominal operating point, **56–164×** once both architectures are compared across their capacity frontiers (B.8); input-dependent (B.7) |
+| V3 holds | **broken at the group level** — best SNN 0.584 vs best CNN 0.596, gap 0.0118, inside the gate (B.8); 3 of 12 subjects already at the nominal point (B.3) |
 | V6 fails | **holds** — −0.41 R² |
 
 **Two of the three legs broke, so that conclusion does not stand**, and §1
@@ -275,6 +353,11 @@ requires saying so with the prominence the original claim had. What replaces it:
   On EMG-only inputs — the sensor set that actually works better — it halves to
   3.37× and reverses in 2 of 10 subjects. It is largest where the conventional
   comparator is worst-served: dense, resampled, multi-rate input.
+- **And its magnitude was set by an arbitrary operating point (B.8).** Swept
+  over capacity, the SNN peaks at ×0.25 — more accurate and four times cheaper
+  than the configuration this campaign was built around — and the matched
+  ratio becomes 56–164×. Every able-bodied subject peaks below ×1.0. Efficiency
+  claims in this task require capacity-matched frontiers, not matched pairs.
 - It does **not** buy accuracy: the SNN reaches the best CNN in only 3 of 12
   subjects, and cross-subject pretraining does not close the gap.
 - The dominant design factor is **neither** architecture nor encoding: it is

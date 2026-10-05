@@ -3,7 +3,7 @@
 %% (sha256 8980c1f8ebc268a9550777850ff3013dee2b10a587143a4357b1fc9d7b6f93e1)
 %% and to RESULTS.md section B in the project repository.
 %%
-%% TODO before submission: author order + affiliations; fill \cite{} placeholders;
+%% TODO before submission: fill remaining \cite{} placeholders;
 %% regenerate figures from summary.json (scripts/11_figures.py).
 
 \documentclass[preprint,12pt]{elsarticle}
@@ -23,11 +23,10 @@
 \title{Cross-session evaluation reverses design conclusions for EMG--IMU
 finger-kinematics regression: a pre-registered study in twelve subjects}
 
-%% TODO: confirm author order and affiliations before submission.
-\author[a]{Marwa \textsc{[surname]}}
+\author[a]{Marwa Khot}
 \author[a]{Hani Moustafa\corref{cor1}}
 \cortext[cor1]{Corresponding author.}
-\address[a]{[Institution], [City], [Country]}
+\address[a]{University of Wollongong in Dubai, Dubai, United Arab Emirates}
 
 \begin{abstract}
 Surface electromyography (sEMG) combined with inertial measurement is widely
@@ -76,7 +75,7 @@ long-standing goal in assistive robotics and prosthetic control
 \cite{placeholder_emg_regression}. Unlike discrete gesture classification,
 regression supports proportional, simultaneous control of multiple degrees of
 freedom, which is what dexterous prosthetic hands require. Public benchmarks
-such as NinaPro DB8 \cite{placeholder_ninapro_db8} pair sEMG with inertial
+such as NinaPro DB8 \cite{krasoulis2019} pair sEMG with inertial
 measurement units (IMUs) and an instrumented glove, and have made such
 regression studies reproducible.
 
@@ -143,14 +142,14 @@ have been proposed to close the session gap \cite{placeholder_adaptation}.
 Spiking approaches to biosignal decoding are comparatively recent
 \cite{placeholder_snn_biosignal}; energy is typically estimated from synaptic
 operation counts and published per-operation energies
-\cite{horowitz2014,placeholder_davies2018} rather than measured on hardware.
+\cite{horowitz2014,davies2018} rather than measured on hardware.
 
 %% ===================================================================
 \section{Materials and methods}
 \label{sec:methods}
 
 \subsection{Dataset}
-We use NinaPro DB8 \cite{placeholder_ninapro_db8}: ten able-bodied
+We use NinaPro DB8 \cite{krasoulis2019}: ten able-bodied
 participants (S1--S10) and two transradial amputees (S11, S12). Each
 participant performed nine movements plus rest across three acquisitions.
 Acquisitions~1 and~2 contain ten repetitions each; acquisition~3, recorded

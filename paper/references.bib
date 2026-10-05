@@ -1,8 +1,36 @@
 %% FIRST DRAFT bibliography.
-%% Only horowitz2014 is a real, verified entry -- it is the source of the
-%% per-operation energy constants used in Section 3.5. Every other key is a
-%% PLACEHOLDER that must be replaced with a real reference before submission;
-%% they exist so the draft compiles and so each claim has a visible slot.
+%%
+%% VERIFIED entries below were checked against the published record and carry
+%% real venue/volume/page data. Entries still marked PLACEHOLDER are topic slots
+%% only -- they must be replaced with real references before submission. No
+%% bibliographic detail in this file is invented: where a field was not
+%% confirmed it is omitted or the entry is left as a placeholder.
+
+%% ------------------------------------------------------------------ VERIFIED
+
+@article{krasoulis2019,
+  author  = {Krasoulis, Agamemnon and Vijayakumar, Sethu and Nazarpour, Kianoush},
+  title   = {Effect of user practice on prosthetic finger control with an
+             intuitive myoelectric decoder},
+  journal = {Frontiers in Neuroscience},
+  volume  = {13},
+  year    = {2019},
+  note    = {Source publication for the NinaPro DB8 dataset}
+}
+
+@article{davies2018,
+  author  = {Davies, Mike and Srinivasa, Narayan and Lin, Tsung-Han and
+             Chinya, Gautham and Cao, Yongqiang and Choday, Sri Harsha and
+             Dimou, Georgios and Joshi, Prasad and Imam, Nabil and Jain, Shweta
+             and others},
+  title   = {Loihi: A Neuromorphic Manycore Processor with On-Chip Learning},
+  journal = {IEEE Micro},
+  volume  = {38},
+  number  = {1},
+  pages   = {82--99},
+  year    = {2018},
+  doi     = {10.1109/MM.2018.112130359}
+}
 
 @inproceedings{horowitz2014,
   author    = {Horowitz, Mark},
@@ -11,24 +39,58 @@
                of Technical Papers (ISSCC)},
   pages     = {10--14},
   year      = {2014},
-  doi       = {10.1109/ISSCC.2014.6757323}
+  doi       = {10.1109/ISSCC.2014.6757323},
+  note      = {Source of the 45 nm per-operation energy constants used here}
 }
 
-%% ---------------------------------------------------------------- PLACEHOLDERS
-%% TODO: replace each of these with a real citation.
+@inproceedings{atzori2012,
+  author    = {Atzori, Manfredo and Gijsberts, Arjan and Heynen, Simone and
+               Hager, Anne-Gabrielle Mittaz and Deriaz, Olivier and
+               van der Smagt, Patrick and Castellini, Claudio and
+               Caputo, Barbara and M{\"u}ller, Henning},
+  title     = {Building the {Ninapro} database: A resource for the biorobotics
+               community},
+  booktitle = {2012 4th IEEE RAS \& EMBS International Conference on Biomedical
+               Robotics and Biomechatronics (BioRob)},
+  year      = {2012}
+}
 
-@misc{placeholder_ninapro_db8,
-  title = {PLACEHOLDER -- NinaPro DB8 dataset paper (Krasoulis et al.)},
+%% -------------------------------------------------------------- PLACEHOLDERS
+%% TODO: each of these is a topic slot. Replace with a real citation and move
+%% it into the VERIFIED block above. Candidate leads noted where found.
+
+@misc{placeholder_emg_regression,
+  title = {PLACEHOLDER -- review or representative work on continuous sEMG-based
+           hand-kinematics regression (as distinct from gesture classification)},
   note  = {Replace before submission}
 }
 
-@misc{placeholder_emg_regression,
-  title = {PLACEHOLDER -- survey/background on sEMG-based continuous kinematics regression},
+@misc{placeholder_cnn_emg,
+  title = {PLACEHOLDER -- convolutional models for sEMG decoding. Lead:
+           Zanghieri et al., sEMG-based regression of hand kinematics with
+           temporal convolutional networks on a low-power edge microcontroller
+           -- verify full metadata},
+  note  = {Replace before submission}
+}
+
+@misc{placeholder_seq_models,
+  title = {PLACEHOLDER -- recurrent / transformer sequence models for sEMG
+           kinematics. Lead: online transformers with spiking neurons for fast
+           prosthetic hand control, arXiv:2303.11860 -- verify},
+  note  = {Replace before submission}
+}
+
+@misc{placeholder_snn_biosignal,
+  title = {PLACEHOLDER -- spiking networks applied to sEMG decoding. Lead:
+           heterogeneous population encoding for multi-joint regression using
+           sEMG signals, arXiv:2501.15347 -- verify; this is directly comparable
+           work on the same dataset and should be discussed, not just cited},
   note  = {Replace before submission}
 }
 
 @misc{placeholder_snn_efficiency,
-  title = {PLACEHOLDER -- energy efficiency of spiking networks for edge biosignal processing},
+  title = {PLACEHOLDER -- energy efficiency argument for spiking networks at
+           the edge},
   note  = {Replace before submission}
 }
 
@@ -37,32 +99,14 @@
   note  = {Replace before submission}
 }
 
-@misc{placeholder_cnn_emg,
-  title = {PLACEHOLDER -- convolutional models for sEMG decoding},
-  note  = {Replace before submission}
-}
-
-@misc{placeholder_seq_models,
-  title = {PLACEHOLDER -- recurrent / transformer models for sEMG decoding},
-  note  = {Replace before submission}
-}
-
 @misc{placeholder_crossday,
-  title = {PLACEHOLDER -- cross-day / cross-session evaluation in sEMG},
+  title = {PLACEHOLDER -- cross-day / cross-session evaluation and performance
+           degradation in sEMG interfaces},
   note  = {Replace before submission}
 }
 
 @misc{placeholder_adaptation,
-  title = {PLACEHOLDER -- domain adaptation and recalibration for sEMG session shift},
-  note  = {Replace before submission}
-}
-
-@misc{placeholder_snn_biosignal,
-  title = {PLACEHOLDER -- spiking neural networks applied to biosignal decoding},
-  note  = {Replace before submission}
-}
-
-@misc{placeholder_davies2018,
-  title = {PLACEHOLDER -- Davies et al., Loihi: a neuromorphic manycore processor},
+  title = {PLACEHOLDER -- domain adaptation / self-recalibration for sEMG
+           session shift and electrode displacement},
   note  = {Replace before submission}
 }

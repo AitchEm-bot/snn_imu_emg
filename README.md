@@ -165,9 +165,9 @@ Scale beyond the prototype by editing `configs/data.yaml → scope.subjects`
 | | Claim | Where it is tested | Outcome at n = 12 |
 |---|---|---|---|
 | **C1** | Modality-specific encoders reconcile mismatched rates | `07_ablation_rates.py` | **SUPPORTED cross-session** — multi-rate beats a 74 Hz common clock by 0.159 and a resampled view by 0.106, at middling energy. Reverses the within-session verdict. *n = 2 able-bodied* |
-| **C2** | Lower energy than standard AI | `06_energy_latency_report.py` | **SUPPORTED but input-dependent** — median **6.51×** at matched median accuracy on the full sensor set (range 1.68–20.43×, floor 1.68×), falling to **3.37× on EMG-only** and reversing in 2 of 10 subjects (V7). The edge is largest where the CNN is worst-served by dense multi-rate input. Estimated, not hardware-measured |
+| **C2** | Lower energy than standard AI | `06_energy_latency_report.py` | **SUPPORTED — and far larger than first measured.** Comparing both architectures across their capacity frontiers gives **56–164×** at matched accuracy (V8); the earlier 6.51× measured one badly-chosen operating point. Input-dependent: halves on EMG-only (V7). Estimated, not hardware-measured |
 | **C3** | Lower latency | `metrics/latency.py` | **NOT SUPPORTED** — 200 ms both |
-| — | *the goal: higher accuracy AND lower energy* | — | **HALF ACHIEVED** — the energy half, at *matched* accuracy. The SNN reaches the best CNN in only 3 of 12 subjects |
+| — | *the goal: higher accuracy AND lower energy* | — | **SUBSTANTIALLY ACHIEVED at the right operating point** — swept over capacity the SNN comes within 0.012 of the best CNN (inside the 0.02 gate) at two orders of magnitude less estimated energy (V8) |
 
 The n = 1 estimate of ≈1.8× was depressed by a **single-seed** CNN comparator:
 at three seeds the same CNN ×0.06 on the same subject drops 0.6513 → 0.5972
