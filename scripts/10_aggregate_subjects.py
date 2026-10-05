@@ -809,6 +809,19 @@ def main() -> int:
         log.error("nothing under %s -- has run_uni.sh run?", results)
         return 1
 
+    # The mismatch guard historically covered only the main tree, so the V7 and
+    # V8 subtrees could in principle have been scored under a different split
+    # and averaged against stage 2 undetected. Check every subtree that feeds a
+    # cross-arm comparison.
+    subtree_mismatches = []
+    for label, tree in [("emg_only", proto_emg)] + [
+            (d.name, load_protocol(d))
+            for d in sorted((results / "capacity").glob("*")) if d.is_dir()]:
+        for variant, per_subject in tree.items():
+            if per_subject:
+                subtree_mismatches += [f"{label}/{variant}: {m}"
+                                       for m in protocol_mismatches(per_subject)]
+
     architecture = factor_architecture(proto, energy, metric)
     factors = {
         "protocol": factor_protocol(proto, within, metric) if any(proto.values()) else None,
@@ -842,6 +855,7 @@ def main() -> int:
 
     mismatches = [m for f in ([factors["protocol"]] if factors["protocol"] else [])
                   for v in f["variants"].values() for m in v["mismatches"]]
+    mismatches += subtree_mismatches
     print("\n" + "-" * 78)
     print("  Seeds averaged within subject first; SD is across SUBJECTS, descriptive.")
     print("  Amputees never pooled with able-bodied. Every energy figure is ESTIMATED")

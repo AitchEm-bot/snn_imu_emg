@@ -1,0 +1,567 @@
+%% Biomedical Signal Processing and Control (Elsevier) -- FIRST DRAFT
+%% Generated 2026-10-05. Every number here traces to results/uni/summary.json
+%% (sha256 8980c1f8ebc268a9550777850ff3013dee2b10a587143a4357b1fc9d7b6f93e1)
+%% and to RESULTS.md section B in the project repository.
+%%
+%% TODO before submission: author order + affiliations; fill \cite{} placeholders;
+%% regenerate figures from summary.json (scripts/11_figures.py).
+
+\documentclass[preprint,12pt]{elsarticle}
+
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\journal{Biomedical Signal Processing and Control}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{Cross-session evaluation reverses design conclusions for EMG--IMU
+finger-kinematics regression: a pre-registered study in twelve subjects}
+
+%% TODO: confirm author order and affiliations before submission.
+\author[a]{Marwa \textsc{[surname]}}
+\author[a]{Hani Moustafa\corref{cor1}}
+\cortext[cor1]{Corresponding author.}
+\address[a]{[Institution], [City], [Country]}
+
+\begin{abstract}
+Surface electromyography (sEMG) combined with inertial measurement is widely
+used to regress continuous finger kinematics for assistive and prosthetic
+control, but performance is most often reported within a single recording
+session. We asked how design conclusions change when the same models are
+required to generalise to a held-out session. Using NinaPro DB8 (ten
+able-bodied participants and two transradial amputees, eighteen joint angles),
+we pre-registered the metric, the fairness gate, the splits, the seed count and
+the reporting rules before any measurement, and evaluated a multi-rate spiking
+neural network (SNN) against a conventional one-dimensional convolutional
+network (CNN) at matched accuracy. Three results invert conclusions drawn from
+within-session evaluation. First, within-session scores overstate cross-session
+performance by $0.50$--$0.64$ $R^2$; a few seconds of input-side recalibration,
+requiring no ground-truth joint angles, recovers most of the median. Second,
+when both architectures are swept over capacity rather than compared at a
+single operating point, the spiking network reaches the convolutional
+network's best accuracy (difference $0.012$, inside the pre-registered $0.02$
+gate) at an estimated energy two orders of magnitude lower; at the single
+over-parameterised configuration used before the sweep, the same comparison
+suggests only a $6.5\times$ advantage and an accuracy ceiling that does not
+exist. Third, the sensor conclusion inverts for the amputee participants: every
+model including inertial channels yields negative cross-session $R^2$, while an
+EMG-only model reaches $0.28$--$0.30$. Zero-shot transfer from eleven other
+participants fails in all twelve subjects ($-0.41$ $R^2$). We argue that
+evaluation protocol and sensor selection dominate architecture choice in this
+task, and that capacity-matched frontiers, not single matched pairs, are the
+appropriate basis for efficiency claims. All energy figures are estimated from
+published per-operation constants; no neuromorphic hardware was used.
+\end{abstract}
+
+\begin{keyword}
+electromyography \sep inertial sensing \sep finger kinematics \sep
+cross-session generalisation \sep spiking neural networks \sep
+energy-efficient inference \sep prosthetics
+\end{keyword}
+
+\end{frontmatter}
+
+%% ===================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Continuous regression of finger joint angles from surface electromyography is a
+long-standing goal in assistive robotics and prosthetic control
+\cite{placeholder_emg_regression}. Unlike discrete gesture classification,
+regression supports proportional, simultaneous control of multiple degrees of
+freedom, which is what dexterous prosthetic hands require. Public benchmarks
+such as NinaPro DB8 \cite{placeholder_ninapro_db8} pair sEMG with inertial
+measurement units (IMUs) and an instrumented glove, and have made such
+regression studies reproducible.
+
+A methodological problem runs through much of this literature. Models are
+commonly trained and evaluated on data from a single recording session, often
+with held-out repetitions rather than held-out sessions. Between sessions the
+electrode array is removed and re-applied, which shifts per-channel offsets and
+gains; a model that has never been asked to survive that shift is not being
+asked the question a deployed device poses. The size of this gap, and whether
+it changes which design choices look good, has not to our knowledge been
+quantified at scale under a pre-registered protocol.
+
+A second strand motivates this work. Spiking neural networks (SNNs) are
+advanced as an energy-efficient alternative to conventional networks for
+wearable biosignal processing, on the grounds that sparse, event-driven
+computation replaces dense multiply--accumulate arithmetic
+\cite{placeholder_snn_efficiency}. Biosignals arrive at genuinely different
+rates --- in DB8, sEMG at 1111~Hz, accelerometer and gyroscope at 148~Hz,
+magnetometer at 74~Hz --- and a spiking formulation can in principle clock each
+modality natively instead of resampling everything onto a common dense grid.
+Claims of this kind are usually supported by comparing one spiking model
+against one conventional model, which, as we show, is not sufficient to
+establish an efficiency advantage.
+
+This paper reports a pre-registered campaign across all twelve DB8 subjects,
+designed so that either outcome --- spiking advantageous or not --- would be
+credible. Our contributions are:
+
+\begin{enumerate}
+  \item A quantification of the within-session to cross-session gap
+        ($0.50$--$0.64$ $R^2$) measured identically on two architectures, and
+        of how much a label-free, input-side recalibration recovers
+        (Section~\ref{sec:res-protocol}).
+  \item A capacity-matched frontier comparison showing that the apparent
+        efficiency advantage of a spiking network depends almost entirely on
+        where each architecture sits on its own accuracy--energy curve, and
+        that comparing single operating points understates it by more than an
+        order of magnitude while manufacturing an accuracy ceiling
+        (Section~\ref{sec:res-capacity}).
+  \item A sensor-set result that inverts between able-bodied and amputee
+        participants, with direct implications for prosthesis instrumentation
+        (Section~\ref{sec:res-sensors}).
+  \item A negative result on cross-subject transfer: zero-shot
+        leave-one-subject-out models lose $0.41$ $R^2$ and fail in every
+        subject (Section~\ref{sec:res-transfer}).
+  \item A quantification of how strongly conclusions in this task depend on
+        which subjects happen to be included, which bears on the
+        interpretability of small-cohort studies
+        (Section~\ref{sec:res-stability}).
+\end{enumerate}
+
+%% ===================================================================
+\section{Related work}
+\label{sec:related}
+
+%% TODO: expand with 20-30 references. Structure retained for drafting.
+Work on sEMG-based kinematics regression spans classical feature-based
+decoders \cite{placeholder_ridge}, deep convolutional models
+\cite{placeholder_cnn_emg}, and recurrent and transformer variants
+\cite{placeholder_seq_models}. Evaluation protocols vary widely, and
+cross-session or cross-day evaluation remains the exception
+\cite{placeholder_crossday}. Domain-adaptation and recalibration strategies
+have been proposed to close the session gap \cite{placeholder_adaptation}.
+Spiking approaches to biosignal decoding are comparatively recent
+\cite{placeholder_snn_biosignal}; energy is typically estimated from synaptic
+operation counts and published per-operation energies
+\cite{horowitz2014,placeholder_davies2018} rather than measured on hardware.
+
+%% ===================================================================
+\section{Materials and methods}
+\label{sec:methods}
+
+\subsection{Dataset}
+We use NinaPro DB8 \cite{placeholder_ninapro_db8}: ten able-bodied
+participants (S1--S10) and two transradial amputees (S11, S12). Each
+participant performed nine movements plus rest across three acquisitions.
+Acquisitions~1 and~2 contain ten repetitions each; acquisition~3, recorded
+after the sensor array was removed and re-applied, contains two. Inputs are
+sixteen sEMG channels and sixteen IMUs (accelerometer, gyroscope and
+magnetometer, 48~channels each). The regression target is the eighteen-degree-
+of-freedom joint-angle vector from a CyberGlove~II.
+
+\subsection{Preprocessing and the rate mismatch}
+NinaPro distributes DB8 with every channel upsampled to 2~kHz. We restore each
+modality to the rate its sensor produced --- sEMG 1111~Hz, accelerometer and
+gyroscope 148~Hz, magnetometer 74~Hz, glove 100~Hz --- by anti-aliased
+polyphase resampling, because the rate mismatch is the phenomenon under study
+and the shipped format erases it. Analysis windows are 200~ms with a 20~ms
+stride, yielding 50 predictions per second; the target is the glove vector at
+the window's right edge, so no look-ahead is used.
+
+\subsection{Evaluation protocol}
+\label{sec:methods-protocol}
+We report three protocol levels for every model.
+
+\begin{description}
+  \item[Within-session] the best validation $R^2$ reached during training, on
+        held-out repetitions of the \emph{training} sessions. This is the
+        quantity most comparable to what single-session studies report. It is
+        used only for contrast and never for model selection across
+        architectures.
+  \item[Strict cross-session] acquisition~3 is held out entirely and normalised
+        with statistics fitted on acquisitions~1 and~2. The model must absorb
+        the sensor-reapplication shift unaided.
+  \item[Calibrated cross-session] repetition~1 of acquisition~3 is spent
+        re-fitting the input normaliser and is excluded from the test set;
+        repetition~2 is scored through it. Crucially, \emph{only the inputs}
+        are recalibrated --- no ground-truth joint angles from the new session
+        are used --- so this models what a glove-less device can do when it is
+        put on. This is our headline protocol.
+\end{description}
+
+\subsection{Models}
+\label{sec:methods-models}
+
+\paragraph{Spiking network} A multi-rate SNN with one branch per modality.
+Each branch encodes its own stream at its native rate --- a delta (change-based)
+encoder for sEMG and a population rate encoder with four receptive fields per
+channel for the inertial streams --- onto a shared 1111~Hz tick grid of 222
+steps per window. Branch outputs are fused asynchronously and read out by a
+leaky integrator. Neurons follow current-based leaky integrate-and-fire
+dynamics with a surrogate gradient. The nominal configuration has hidden widths
+$[256,128]$ (sEMG), $[128,64]$ (accelerometer, gyroscope), $[64,32]$
+(magnetometer) and $[128]$ (fusion), totalling 160{,}018 parameters.
+
+\paragraph{Convolutional baseline} A four-block one-dimensional CNN operating
+on the \emph{resample-common} view, in which all streams are upsampled to
+1111~Hz --- precisely the cost a conventional pipeline is forced to pay. Its
+nominal channel widths are $[64,128,128,256]$, totalling 343{,}698 parameters.
+
+\paragraph{Capacity sweep} Both architectures are evaluated at the same six
+fractional multipliers of their own nominal design ($\times0.06$, $\times0.1$,
+$\times0.125$, $\times0.15$, $\times0.25$, $\times0.5$) plus $\times1.0$,
+giving seven operating points each. At $\times0.06$ the two are
+parameter-matched to within 5\% (SNN 4{,}879; CNN 4{,}638). This symmetry is
+what allows a frontier-to-frontier rather than point-to-curve comparison.
+
+\subsection{Energy estimation}
+\label{sec:methods-energy}
+Energy is \emph{estimated}, never measured. For the SNN we count synaptic
+operations and neuron state updates over the calibrated held-out session and
+cost them at 0.9~pJ each, the 45~nm accumulate energy reported by Horowitz
+\cite{horowitz2014}. For the CNN we count multiply--accumulate operations from
+the architecture and cost them at 4.6~pJ. Operation counts were cross-checked
+against a fixed-point simulation of neuromorphic arithmetic, which agreed to
+within $0.05\%$. \textbf{No neuromorphic hardware was used at any point in this
+study, and no claim in this paper depends on hardware measurement.}
+
+\subsection{Pre-registration, metrics and statistics}
+\label{sec:methods-prereg}
+Before any campaign measurement, we fixed: the accuracy metric (median per-DOF
+$R^2$, chosen because the mean is dominated by joints whose label offset moves
+between sessions); the headline protocol (calibrated, inputs-only); a fairness
+gate of $|\Delta \text{median}| \le 0.02$ below which two models are considered
+accuracy-matched and above which no energy ratio may be quoted; the splits;
+three random seeds per (model, configuration, subject), averaged within subject
+before aggregation, with standard deviations taken across subjects; and the
+rule that amputee participants are reported separately and never pooled with
+able-bodied participants. Each subsequent extension of the campaign was
+likewise pre-registered with an explicit falsification criterion before it ran.
+One such hypothesis --- that a sparser input would widen the spiking network's
+energy advantage --- was refuted by its own criterion and is reported as such
+in Section~\ref{sec:res-sensors}.
+
+\subsection{Data quality}
+\label{sec:methods-dataquality}
+The distributed file \texttt{S5\_E1\_A1.mat} terminates with a single
+all-channel non-finite sample in the glove stream. Under a pre-registered rule,
+analysis windows touching any non-finite sample are dropped and counted,
+identically for every subject and both architectures, and never imputed; a
+subject losing more than 5\% of its test windows would be excluded and reported
+as excluded. For S5 the rule discards 6 of approximately 89{,}000 windows
+($0.007\%$), all at the tail of acquisition~1; its held-out session is
+unaffected. We report this because other users of this dataset will encounter
+the same defect.
+
+%% ===================================================================
+\section{Results}
+\label{sec:results}
+
+Unless stated otherwise, values are median per-DOF $R^2$ under the calibrated
+inputs-only protocol, reported as mean $\pm$ standard deviation across the ten
+able-bodied subjects, with amputee participants given separately.
+
+\subsection{Evaluation protocol dominates}
+\label{sec:res-protocol}
+
+Table~\ref{tab:protocol} gives all three protocol levels. Within-session
+evaluation overstates cross-session performance by $0.50$ $R^2$ for the spiking
+network and $0.64$ for the narrowest CNN. Input-side recalibration, which
+requires no joint-angle labels from the new session, recovers a substantial
+fraction of the loss.
+
+\begin{table}[t]
+\centering
+\caption{Protocol levels, able-bodied participants ($n=10$), median per-DOF
+$R^2$ (mean $\pm$ SD across subjects).}
+\label{tab:protocol}
+\begin{tabular}{lccc}
+\toprule
+Model & Within-session & Strict & Calibrated (headline) \\
+\midrule
+CNN $\times0.06$ & $0.634 \pm 0.059$ & $-0.003 \pm 0.647$ & $0.337 \pm 0.210$ \\
+CNN $\times0.25$ & $0.829 \pm 0.036$ & $0.127 \pm 0.431$ & $0.556 \pm 0.136$ \\
+CNN $\times0.5$  & $0.853 \pm 0.030$ & $0.241 \pm 0.286$ & $0.578 \pm 0.128$ \\
+SNN (nominal)    & $0.832 \pm 0.037$ & $\mathbf{0.328 \pm 0.190}$ & $0.517 \pm 0.111$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A differential effect is visible in the strict column and is, in our view, the
+more interesting one. Without recalibration the spiking network retains
+$0.328$ while every convolutional model collapses --- the best reaching
+$0.241$ and the narrowest falling to approximately zero --- yet
+\emph{within} session the widest CNN outperforms the SNN ($0.853$ versus
+$0.832$). The spiking model is therefore not a better regressor; it is
+substantially less sensitive to the sensor-reapplication shift. The
+convolutional models are also far more variable under strict evaluation
+(SD $0.29$--$0.65$ against the SNN's $0.19$).
+
+For the two amputee participants, cross-session regression with the full sensor
+set fails for both architectures (SNN $-0.065 \pm 0.334$; best CNN
+$-0.010 \pm 0.302$) despite healthy within-session scores ($0.759$ and
+$0.755$). Section~\ref{sec:res-sensors} shows this is a sensor-selection
+failure rather than an architectural one.
+
+\subsection{Capacity frontiers, and what a single operating point hides}
+\label{sec:res-capacity}
+
+Table~\ref{tab:frontier} gives the accuracy--energy frontier for both
+architectures over the same seven multipliers.
+
+\begin{table}[t]
+\centering
+\caption{Capacity frontiers, able-bodied participants ($n=10$ accuracy,
+$n=12$ runs). Energy is \emph{estimated} from per-operation constants, not
+hardware-measured.}
+\label{tab:frontier}
+\begin{tabular}{lcc@{\hskip 2em}lcc}
+\toprule
+\multicolumn{3}{c}{Spiking network} & \multicolumn{3}{c}{Convolutional network} \\
+\cmidrule(lr){1-3} \cmidrule(lr){4-6}
+Width & Energy (nJ) & Median $R^2$ & Width & Energy (nJ) & Median $R^2$ \\
+\midrule
+$\times0.06$  & 61   & $0.507 \pm 0.099$ & $\times0.06$  & 1{,}756  & $0.337 \pm 0.210$ \\
+$\times0.1$   & 108  & $0.554 \pm 0.098$ & $\times0.1$   & 2{,}771  & $0.444 \pm 0.195$ \\
+$\times0.125$ & 128  & $0.573 \pm 0.102$ & $\times0.125$ & 3{,}765  & $0.491 \pm 0.147$ \\
+$\times0.15$  & 152  & $0.566 \pm 0.114$ & $\times0.15$  & 4{,}798  & $0.482 \pm 0.172$ \\
+$\times0.25$  & 248  & $\mathbf{0.584 \pm 0.107}$ & $\times0.25$  & 8{,}519  & $0.556 \pm 0.136$ \\
+$\times0.5$   & 487  & $0.553 \pm 0.120$ & $\times0.5$   & 20{,}995 & $0.578 \pm 0.128$ \\
+$\times1.0$   & 1{,}026 & $0.517 \pm 0.111$ & $\times1.0$   & 57{,}818 & $\mathbf{0.596 \pm 0.123}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two observations follow, and they change the conclusion of the comparison.
+
+First, \textbf{the spiking network's accuracy peaks well below its nominal
+size.} The best operating point is $\times0.25$ (23{,}754 parameters,
+$0.584$); the nominal $\times1.0$ configuration is both the least accurate
+point on the curve ($0.517$) and the most expensive (1{,}026~nJ). This holds in
+every single able-bodied subject: all ten peak below $\times1.0$, with gains of
+$0.024$ to $0.160$, and peak widths clustering at $\times0.125$--$\times0.25$.
+The nominal model is over-parameterised for a training set of 8{,}000 windows,
+and the excess capacity is spent fitting session-specific structure that does
+not transfer.
+
+Second, \textbf{capacity-matched comparison changes the efficiency result by
+more than an order of magnitude.} Comparing each spiking operating point with
+the accuracy-matched convolutional point inside the pre-registered gate gives
+ratios of $56\times$ to $164\times$. For example, the spiking network at
+$\times0.125$ (128~nJ, $0.573$) matches CNN $\times0.5$ (20{,}995~nJ, $0.578$)
+at $164\times$ less estimated energy. Had we compared only the two nominal
+configurations --- as a single-operating-point study would --- the same data
+would have supported a figure of $6.5\times$.
+
+Third, the accuracy ceiling reported by single-point comparison does not
+survive. The best spiking configuration ($0.584$) and the best convolutional
+configuration ($0.596$) differ by $0.012$, inside the pre-registered $0.02$
+gate. The appearance of a ceiling was an artefact of evaluating the spiking
+network only at its worst operating point.
+
+We emphasise what this result is \emph{not}. It is not evidence that spiking
+computation is intrinsically efficient. Section~\ref{sec:res-sensors} shows
+that when the dense inertial input is removed, the convolutional model's cost
+falls by $6.1\times$ while the spiking model's falls by only $1.9\times$,
+because the spiking model's cost is dominated by the sEMG branch that fires at
+every one of the 222 ticks, whereas the inertial branches it sheds fire 29, 29
+and 14 times respectively. The advantage is largest exactly where the
+conventional comparator is worst served --- by dense, resampled, multi-rate
+input.
+
+\subsection{Sensor set, and an inversion for amputee participants}
+\label{sec:res-sensors}
+
+Table~\ref{tab:sensors} gives cross-session accuracy for the convolutional
+model under four sensor configurations.
+
+\begin{table}[t]
+\centering
+\caption{Sensor-set ablation, calibrated inputs-only median per-DOF $R^2$.}
+\label{tab:sensors}
+\begin{tabular}{lcccc}
+\toprule
+& \multicolumn{2}{c}{Able-bodied ($n=10$)} & \multicolumn{2}{c}{Amputee ($n=2$)} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+Sensor set & $\times0.06$ & $\times0.5$ & $\times0.06$ & $\times0.5$ \\
+\midrule
+Full (sEMG + 16 IMU) & $0.337$ & $0.578$ & $-0.352$ & $-0.010$ \\
+sEMG only            & $\mathbf{0.428}$ & $\mathbf{0.632}$ & $\mathbf{0.282}$ & $\mathbf{0.304}$ \\
+IMU only             & $0.407$ & $0.527$ & $-0.679$ & $-0.061$ \\
+Eight IMUs           & $0.311$ & $0.438$ & $-1.125$ & $-0.529$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For able-bodied participants, removing the inertial channels does not hurt and
+on average slightly helps, although the effect is strongly subject-dependent
+(mean $+0.09$ with SD $0.24$ at $\times0.06$; four of ten subjects go the other
+way). For the amputee participants the result is categorical: every
+configuration that includes inertial channels produces \emph{negative}
+cross-session $R^2$, while sEMG alone reaches $0.28$--$0.30$. The effect has
+the same sign and a similar magnitude in both participants independently
+($+0.62$ and $+0.65$ at $\times0.06$).
+
+A plausible mechanism is that the inertial channels on a residual limb carry
+little information about the intended finger kinematics, while contributing
+channels whose offsets move most between sessions. Whatever the mechanism, the
+instrumentation implication is direct, and it runs opposite to the conclusion
+that single-subject able-bodied data would support.
+
+Repeating the capacity comparison on sEMG-only input confirms that the
+efficiency advantage is contingent on the input representation: the median
+matched ratio falls from $6.5\times$ to $3.4\times$ at the nominal operating
+point, and reverses outright in two of ten subjects. This refuted our
+pre-registered hypothesis that sparser input would widen the advantage, and we
+report it as refuted.
+
+\subsection{Temporal encoding}
+\label{sec:res-encoding}
+
+Comparing the native multi-rate encoder against two controls --- decimating all
+streams to a common 74~Hz clock, and resampling all streams to a common
+1111~Hz grid --- the multi-rate arm is the most accurate ($0.666$ versus
+$0.508$ and $0.560$) at intermediate estimated energy (990~nJ versus 300 and
+1{,}420~nJ). It is dominated by neither control: the decimated arm is
+$3.3\times$ cheaper but costs $0.159$ $R^2$, and the resampled arm is both less
+accurate and more expensive. \emph{This comparison rests on two able-bodied
+participants} and should be regarded as suggestive.
+
+\subsection{Cross-subject transfer fails}
+\label{sec:res-transfer}
+
+Training the spiking network on eleven participants and evaluating zero-shot on
+the twelfth --- with encoder thresholds re-fitted on the held-out participant's
+inputs only, and no fine-tuning --- yields $0.103 \pm 0.163$ against
+$0.517 \pm 0.111$ for that participant's own model, a loss of
+$0.414 \pm 0.186$. The deficit is negative in all twelve subjects, ranging from
+$-0.12$ to $-0.72$, and is larger for the amputee participants
+($-0.612$). On this dataset, other people's data does not substitute for the
+user's own.
+
+\subsection{How much do conclusions depend on which subjects were included?}
+\label{sec:res-stability}
+
+Because cohort sizes in this literature are often small, we resampled our own
+results over every subset of the able-bodied participants.
+Table~\ref{tab:stability} reports what a four-subject study drawn from the same
+data could have concluded.
+
+\begin{table}[t]
+\centering
+\caption{Sensitivity of each conclusion to subject selection, by exhaustive
+resampling of the $n=10$ able-bodied results.}
+\label{tab:stability}
+\begin{tabular}{lcc}
+\toprule
+Quantity & Full cohort & Range over four-subject subsets \\
+\midrule
+Energy ratio (nominal operating point) & $6.51\times$ & $3.11\times$--$14.31\times$ \\
+Accuracy ceiling gap & $+0.094$ & $-0.001$ to $+0.105$ (sign flips) \\
+sEMG-only benefit & $+0.044$ & $-0.130$ to $+0.318$ (sign flips) \\
+Cross-subject transfer deficit & $-0.425$ & $-0.571$ to $-0.273$ (stable) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Only the cross-subject transfer result is robust at four subjects. Both the
+energy ratio and the sign of two other effects are not. We report this because
+it bears directly on how results from small cohorts in this task --- including
+the single-subject pilot that preceded this study --- should be read.
+
+%% ===================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+Three themes emerge.
+
+\paragraph{Protocol is a design factor, not a detail.} The difference between
+within-session and cross-session evaluation ($0.50$--$0.64$ $R^2$) is larger
+than the difference between any two architectures we tested. A model selected
+on within-session performance is selected for the wrong property: the widest
+convolutional network wins within session and loses badly under strict
+cross-session evaluation. Studies that report single-session performance are
+not measuring what a deployed device must do.
+
+\paragraph{Efficiency claims require frontiers, not points.} Our own earlier
+single-point comparison supported a $6.5\times$ advantage and an apparent
+accuracy ceiling. Sweeping both architectures over capacity showed the spiking
+network had been evaluated at the worst point on its own curve: its accuracy
+peaks at roughly a quarter of its nominal width, where it is simultaneously
+more accurate and four times cheaper, and the ceiling disappears. We suggest
+that efficiency comparisons between architecture families should report
+capacity-matched frontiers as a matter of course; a single matched pair
+measures the authors' choice of operating point as much as it measures the
+architectures.
+
+\paragraph{Sensor selection may matter more than architecture, and differs by
+population.} The largest single effect we measured for the amputee
+participants was neither architectural nor algorithmic: it was removing the
+inertial channels, worth $+0.63$ $R^2$ and the difference between failure and
+usable performance. That the able-bodied data points weakly the same way, and
+the single-subject pilot pointed the opposite way, illustrates how readily a
+small cohort misleads on this question.
+
+%% ===================================================================
+\section{Limitations}
+\label{sec:limitations}
+
+\begin{enumerate}
+  \item \textbf{Energy is estimated, not measured.} All energy figures derive
+        from operation counts and published per-operation constants. No
+        neuromorphic hardware was used, and we make no claim about achievable
+        energy on any particular device. Operation counts carry over to
+        hardware; scheduling, memory movement and static power do not.
+  \item \textbf{Two amputee participants.} DB8 contains two. The sensor
+        inversion is consistent across both and has a plausible mechanism, but
+        it is a two-case observation, not a population result.
+  \item \textbf{The temporal-encoding comparison rests on two able-bodied
+        participants} and is reported as suggestive.
+  \item \textbf{One architecture family per side.} We swept capacity for both
+        architectures but varied neither topology nor the surrogate gradient,
+        and did not evaluate recurrent or transformer baselines.
+  \item \textbf{One dataset.} All results are from NinaPro DB8 and inherit its
+        acquisition protocol, sensor placement and population.
+  \item \textbf{Floating-point simulation.} The spiking model is simulated in
+        floating point; a fixed-point cross-check agreed to within $0.05\%$ on
+        operation counts but is not a hardware deployment.
+\end{enumerate}
+
+%% ===================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+Under a pre-registered cross-session protocol applied to all twelve NinaPro DB8
+participants, the factors that govern accuracy and estimated energy in
+EMG--IMU finger-kinematics regression rank as evaluation protocol and sensor
+selection first, architecture second. A multi-rate spiking network matches the
+best convolutional accuracy we measured, within the pre-registered fairness
+gate, at an estimated energy two orders of magnitude lower --- but only when
+both architectures are compared across their capacity frontiers rather than at
+single operating points, and the advantage shrinks substantially when the dense
+inertial input that penalises the convolutional comparator is removed. For the
+two amputee participants, no configuration including inertial channels achieved
+positive cross-session accuracy, while an sEMG-only model did. Zero-shot
+transfer from other participants failed in every subject. We make no claim
+about neuromorphic hardware, which was not used.
+
+%% ===================================================================
+\section*{Data and code availability}
+Analysis code, the pre-registration document with dated hypotheses and
+falsification criteria, the aggregated results file and the figure-generation
+scripts are available at \url{https://github.com/AitchEm-bot/snn_imu_emg}.
+Every figure records the SHA-256 of the results file it was drawn from, so any
+chart can be regenerated and checked against the underlying data. NinaPro DB8
+is publicly available from its maintainers.
+
+\section*{Declaration of competing interest}
+The authors declare no competing interests.
+
+\section*{Acknowledgements}
+%% TODO
+[To be completed.]
+
+\bibliographystyle{elsarticle-num}
+\bibliography{references}
+
+\end{document}
