@@ -145,12 +145,17 @@
   booktitle = {2023 IEEE Biomedical Circuits and Systems Conference (BioCAS)},
   pages     = {1--6},
   year      = {2023},
-  doi       = {10.1109/BIOCAS58349.2023.10388996},
+  doi       = {10.1109/BioCAS58349.2023.10388996},
+  address   = {Toronto, ON, Canada},
   note      = {Preprint arXiv:2303.11860; arXiv full text read, IEEE version not.
                USES THE SAME DB8 SPLIT AS THIS PAPER (train acq 1,2 / test acq 3)
                and reports spiking variants as accuracy-neutral (6.08--6.16 vs
                6.10 deg) with MAC count falling 5.3 -> 1.0 MMAC. Quoted numbers
-               are from arXiv v1, not the 6-page IEEE version}
+               are from arXiv v1, not the 6-page IEEE version. Published
+               abstract VERIFIED on IEEE Xplore (conference 19-21 Oct 2023,
+               Toronto; added to Xplore 18 Jan 2024) and confirms the x5.3
+               figure is SYNAPTIC OPERATIONS, not energy, and the claim of
+               state-of-the-art accuracy on DB8}
 }
 
 @inproceedings{baracat2025,
@@ -178,11 +183,15 @@
   pages     = {293--298},
   year      = {2023},
   doi       = {10.1109/IWASI58316.2023.10164372},
-  note      = {Green OA at ZORA but bot-blocked; ABSTRACT ONLY. Claims 9x less
-               memory, 13x less energy per inference, 10x shorter latency,
-               MEASURED on an STM32 F401. DB8 MAE 8.84 deg is secondhand via
-               Baracat 2025. This is the measured-hardware energy precedent our
-               estimated figure must be stated against}
+  address   = {Monopoli (Bari), Italy},
+  note      = {Body text paywalled; published abstract VERIFIED on IEEE Xplore
+               (conference 08-09 Jun 2023). States MAE 8.8+-2.3 deg on 5 DoAs on
+               DB8, "comparable with the SoA DNN", and 9x less memory, 13x less
+               energy and 10x shorter latency per inference for an
+               implementation on an STM32 F401 (ARM Cortex-M4). NOTE the
+               abstract does not use the word "measured" -- describe it as a
+               deployment-based figure, not a measurement, unless the body is
+               obtained}
 }
 
 @article{ceolini2020,

@@ -20,18 +20,13 @@
 
 \begin{frontmatter}
 
-%% TITLE -- CHANGED 2026-10-05 and needs author sign-off.
-%% The previous title ("Cross-session evaluation reverses design conclusions...")
-%% is no longer supportable: our within-session column is a DIFFERENT METRIC from
-%% the cross-block columns (mean over active DOFs vs median per DOF), so the
-%% claimed 0.50-0.64 reversal cannot be stated from our data as measured. What
-%% does reverse, and is supported, is the operating-point result. Alternatives:
-%%   (a) current choice -- leads on capacity
-%%   (b) "Sensor choice dominates architecture..." -- leads on the amputee result
-%%   (c) keep a protocol framing only if the within-session column is recomputed
-\title{Operating point, not architecture: a capacity-matched comparison of
-spiking and convolutional networks for finger-kinematics regression from
-surface {EMG} and inertial signals}
+%% TITLE -- restructured 2026-10-05 to lead on the sensor result, which the
+%% reference review found to be the genuinely unscooped contribution (no prior
+%% DB8 work appears to use the inertial channels at all). The efficiency result
+%% is demoted to a second contribution because spiking-on-DB8 is established
+%% prior art (Leroux 2023, Zanghieri 2023, Baracat 2025). Needs author sign-off.
+\title{Sensor selection dominates architecture choice in {sEMG}--inertial
+finger-kinematics regression: a pre-registered study in twelve subjects}
 
 \author[a]{Marwa Khot}
 \author[a]{Hani Moustafa\corref{cor1}}
@@ -39,34 +34,31 @@ surface {EMG} and inertial signals}
 \address[a]{University of Wollongong in Dubai, Dubai, United Arab Emirates}
 
 \begin{abstract}
-Surface electromyography (sEMG) combined with inertial measurement is widely
-used to regress continuous finger kinematics for assistive and prosthetic
-control, but performance is most often reported within a single recording
-session. We asked how design conclusions change when the same models are
-required to generalise to a held-out session. Using NinaPro DB8 (ten
-able-bodied participants and two transradial amputees, eighteen joint angles),
-we pre-registered the metric, the fairness gate, the splits, the seed count and
-the reporting rules before any measurement, and evaluated a multi-rate spiking
-neural network (SNN) against a conventional one-dimensional convolutional
-network (CNN) at matched accuracy. Three results invert conclusions drawn from
-evaluation at a single operating point. First, a few seconds of input-side
-recalibration on the held-out block, requiring no ground-truth joint angles,
-moves the spiking network from $0.33$ to $0.52$ median $R^2$ and the narrowest
-convolutional model from approximately zero to $0.34$. Second,
-when both architectures are swept over capacity rather than compared at a
-single operating point, the spiking network reaches the convolutional
-network's best accuracy (difference $0.012$, inside the pre-registered $0.02$
-gate) at an estimated energy two orders of magnitude lower; at the single
-over-parameterised configuration used before the sweep, the same comparison
-suggests only a $6.5\times$ advantage and an accuracy ceiling that does not
-exist. Third, the sensor conclusion inverts for the amputee participants: every
-model including inertial channels yields negative $R^2$ on the held-out block,
-while an EMG-only model reaches $0.28$--$0.30$. Zero-shot transfer from eleven other
-participants fails in all twelve subjects ($-0.41$ $R^2$). We argue that
-evaluation protocol and sensor selection dominate architecture choice in this
-task, and that capacity-matched frontiers, not single matched pairs, are the
-appropriate basis for efficiency claims. All energy figures are estimated from
-published per-operation constants; no neuromorphic hardware was used.
+Surface electromyography (sEMG) is combined with inertial measurement in
+several widely used benchmarks for regressing continuous finger kinematics, on
+the assumption that the inertial channels add information. We tested that
+assumption on NinaPro DB8 (ten able-bodied participants and two transradial
+amputees, eighteen joint angles) under a pre-registered protocol in which the
+metric, the fairness gate, the splits, the seed count and the reporting rules
+were fixed before any measurement. For the two amputee participants the
+assumption fails completely: every model configuration that includes inertial
+channels yields \emph{negative} coefficient of determination on the held-out
+acquisition, while an sEMG-only model of the same architecture reaches
+$0.28$--$0.30$ --- a swing of approximately $0.6$~$R^2$, present with the same
+sign and magnitude in both participants independently. For able-bodied
+participants the inertial channels are at best neutral. To our knowledge the
+inertial channels of this dataset have not previously been analysed. We
+further show that comparisons between spiking and conventional architectures on
+this task are dominated by the choice of operating point rather than by
+architecture: swept over capacity, the spiking model's accuracy peaks at a
+quarter of its nominal width in all ten able-bodied participants, where it is
+both more accurate and four times cheaper than the configuration a
+single-operating-point study would have selected, and the accuracy ceiling
+reported from such a comparison disappears. Zero-shot leave-one-subject-out
+transfer fails in all twelve participants. All energy figures are estimated
+from published per-operation constants; no neuromorphic hardware was used, and
+we note that lower, deployment-based energy figures reported elsewhere for this
+dataset are the more trustworthy kind of number.
 \end{abstract}
 
 \begin{keyword}
@@ -119,26 +111,27 @@ designed so that either outcome --- spiking advantageous or not --- would be
 credible. Our contributions are:
 
 \begin{enumerate}
-  \item A measurement of how much a label-free, input-side recalibration on
-        the held-out block recovers, made identically on two architectures,
-        and of the markedly different robustness of the two to the
-        uncalibrated case (Section~\ref{sec:res-protocol}).
-  \item A capacity-matched frontier comparison showing that the apparent
-        efficiency advantage of a spiking network depends almost entirely on
-        where each architecture sits on its own accuracy--energy curve, and
-        that comparing single operating points understates it by more than an
-        order of magnitude while manufacturing an accuracy ceiling
-        (Section~\ref{sec:res-capacity}).
   \item A sensor-set result that inverts between able-bodied and amputee
-        participants, with direct implications for prosthesis instrumentation
-        (Section~\ref{sec:res-sensors}).
+        participants: for both transradial amputees every configuration
+        including inertial channels is worse than chance on the held-out
+        acquisition, while sEMG alone is usable
+        (Section~\ref{sec:res-sensors}). We are not aware of prior analysis of
+        this dataset's inertial channels.
+  \item Evidence that efficiency comparisons between architecture families are
+        dominated by operating-point selection: sweeping capacity on both sides
+        moves the measured advantage by more than an order of magnitude and
+        dissolves an apparent accuracy ceiling
+        (Section~\ref{sec:res-capacity}).
+  \item A measurement of how much label-free, input-side recalibration on the
+        held-out block recovers, made identically on two architectures, and of
+        their markedly different robustness without it
+        (Section~\ref{sec:res-protocol}).
   \item A negative result on cross-subject transfer: zero-shot
         leave-one-subject-out models lose $0.41$ $R^2$ and fail in every
-        subject (Section~\ref{sec:res-transfer}).
+        participant (Section~\ref{sec:res-transfer}).
   \item A quantification of how strongly conclusions in this task depend on
-        which subjects happen to be included, which bears on the
-        interpretability of small-cohort studies
-        (Section~\ref{sec:res-stability}).
+        which participants are included, which bears on the interpretability of
+        small-cohort studies (Section~\ref{sec:res-stability}).
 \end{enumerate}
 
 %% ===================================================================
@@ -348,7 +341,7 @@ Unless stated otherwise, values are median per-DOF $R^2$ under the calibrated
 inputs-only protocol, reported as mean $\pm$ standard deviation across the ten
 able-bodied subjects, with amputee participants given separately.
 
-\subsection{Evaluation protocol dominates}
+\subsection{Calibration, and robustness without it}
 \label{sec:res-protocol}
 
 Table~\ref{tab:protocol} and Figure~\ref{fig:protocol} give all three protocol
@@ -423,6 +416,68 @@ full sensor set fails for both architectures (SNN $-0.065 \pm 0.334$; best CNN
 $-0.010 \pm 0.302$) despite healthy within-session scores ($0.759$ and
 $0.755$). Section~\ref{sec:res-sensors} shows this is a sensor-selection
 failure rather than an architectural one.
+
+\subsection{Sensor set, and an inversion for amputee participants}
+\label{sec:res-sensors}
+
+Table~\ref{tab:sensors} and Figure~\ref{fig:sensors} give held-out-block
+accuracy for the convolutional model under four sensor configurations.
+
+\begin{table}[t]
+\centering
+\caption{Sensor-set ablation, calibrated inputs-only median per-DOF $R^2$.}
+\label{tab:sensors}
+\begin{tabular}{lcccc}
+\toprule
+& \multicolumn{2}{c}{Able-bodied ($n=10$)} & \multicolumn{2}{c}{Amputee ($n=2$)} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+Sensor set & $\times0.06$ & $\times0.5$ & $\times0.06$ & $\times0.5$ \\
+\midrule
+Full (sEMG + 16 IMU) & $0.337$ & $0.578$ & $-0.352$ & $-0.010$ \\
+sEMG only            & $\mathbf{0.428}$ & $\mathbf{0.632}$ & $\mathbf{0.282}$ & $\mathbf{0.304}$ \\
+IMU only             & $0.407$ & $0.527$ & $-0.679$ & $-0.061$ \\
+Eight IMUs           & $0.311$ & $0.438$ & $-1.125$ & $-0.529$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For able-bodied participants, removing the inertial channels
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig3_sensors.png}
+\caption{Each sensor configuration minus the full-sensor model at the same
+width. Able-bodied and amputee participants are never pooled. For the two
+amputee participants the sign reverses: removing the inertial channels is worth
+approximately $+0.6$~$R^2$, while removing the sEMG channels is catastrophic.}
+\label{fig:sensors}
+\end{figure}
+ does not hurt and
+on average slightly helps, although the effect is strongly subject-dependent
+(mean $+0.09$ with SD $0.24$ at $\times0.06$; four of ten subjects go the other
+way). For the amputee participants the result is categorical: every
+configuration that includes inertial channels produces \emph{negative}
+$R^2$ on the held-out block, while sEMG alone reaches $0.28$--$0.30$. The effect has
+the same sign and a similar magnitude in both participants independently
+($+0.62$ and $+0.65$ at $\times0.06$).
+
+A plausible mechanism is that the inertial channels on a residual limb carry
+little information about the intended finger kinematics, while contributing
+channels whose offsets move most between sessions. Whatever the mechanism, the
+instrumentation implication is direct, and it runs opposite to the conclusion
+that single-subject able-bodied data would support.
+
+The sensor set also interacts with the architecture comparison of
+Section~\ref{sec:res-capacity}, in a direction we had pre-registered the
+opposite of. We hypothesised that a sparser input would \emph{widen} the
+spiking model's energy advantage; repeating the comparison on sEMG-only input
+shows it narrowing instead, from $6.5\times$ to $3.4\times$ at the nominal
+operating point and reversing outright in two of ten participants. The
+hypothesis is reported as refuted. The reason is that removing the inertial
+channels makes the convolutional model much cheaper ($6.1\times$ at the
+narrowest width, since its cost scales with input dimensionality) but the
+spiking model only $1.9\times$, because the spiking model's cost is dominated
+by the sEMG branch that fires at every one of the 222 ticks while the inertial
+branches it sheds fire only 29, 29 and 14 times.
 
 \subsection{Capacity frontiers, and what a single operating point hides}
 \label{sec:res-capacity}
@@ -503,62 +558,6 @@ every one of the 222 ticks, whereas the inertial branches it sheds fire 29, 29
 and 14 times respectively. The advantage is largest exactly where the
 conventional comparator is worst served --- by dense, resampled, multi-rate
 input.
-
-\subsection{Sensor set, and an inversion for amputee participants}
-\label{sec:res-sensors}
-
-Table~\ref{tab:sensors} and Figure~\ref{fig:sensors} give held-out-block
-accuracy for the convolutional model under four sensor configurations.
-
-\begin{table}[t]
-\centering
-\caption{Sensor-set ablation, calibrated inputs-only median per-DOF $R^2$.}
-\label{tab:sensors}
-\begin{tabular}{lcccc}
-\toprule
-& \multicolumn{2}{c}{Able-bodied ($n=10$)} & \multicolumn{2}{c}{Amputee ($n=2$)} \\
-\cmidrule(lr){2-3} \cmidrule(lr){4-5}
-Sensor set & $\times0.06$ & $\times0.5$ & $\times0.06$ & $\times0.5$ \\
-\midrule
-Full (sEMG + 16 IMU) & $0.337$ & $0.578$ & $-0.352$ & $-0.010$ \\
-sEMG only            & $\mathbf{0.428}$ & $\mathbf{0.632}$ & $\mathbf{0.282}$ & $\mathbf{0.304}$ \\
-IMU only             & $0.407$ & $0.527$ & $-0.679$ & $-0.061$ \\
-Eight IMUs           & $0.311$ & $0.438$ & $-1.125$ & $-0.529$ \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-For able-bodied participants, removing the inertial channels
-\begin{figure}[t]
-\centering
-\includegraphics[width=\linewidth]{figures/fig3_sensors.png}
-\caption{Each sensor configuration minus the full-sensor model at the same
-width. Able-bodied and amputee participants are never pooled. For the two
-amputee participants the sign reverses: removing the inertial channels is worth
-approximately $+0.6$~$R^2$, while removing the sEMG channels is catastrophic.}
-\label{fig:sensors}
-\end{figure}
- does not hurt and
-on average slightly helps, although the effect is strongly subject-dependent
-(mean $+0.09$ with SD $0.24$ at $\times0.06$; four of ten subjects go the other
-way). For the amputee participants the result is categorical: every
-configuration that includes inertial channels produces \emph{negative}
-$R^2$ on the held-out block, while sEMG alone reaches $0.28$--$0.30$. The effect has
-the same sign and a similar magnitude in both participants independently
-($+0.62$ and $+0.65$ at $\times0.06$).
-
-A plausible mechanism is that the inertial channels on a residual limb carry
-little information about the intended finger kinematics, while contributing
-channels whose offsets move most between sessions. Whatever the mechanism, the
-instrumentation implication is direct, and it runs opposite to the conclusion
-that single-subject able-bodied data would support.
-
-Repeating the capacity comparison on sEMG-only input confirms that the
-efficiency advantage is contingent on the input representation: the median
-matched ratio falls from $6.5\times$ to $3.4\times$ at the nominal operating
-point, and reverses outright in two of ten subjects. This refuted our
-pre-registered hypothesis that sparser input would widen the advantage, and we
-report it as refuted.
 
 \subsection{Temporal encoding}
 \label{sec:res-encoding}
@@ -653,13 +652,21 @@ capacity-matched frontiers as a matter of course; a single matched pair
 measures the authors' choice of operating point as much as it measures the
 architectures.
 
-\paragraph{Sensor selection may matter more than architecture, and differs by
-population.} The largest single effect we measured for the amputee
-participants was neither architectural nor algorithmic: it was removing the
-inertial channels, worth $+0.63$ $R^2$ and the difference between failure and
-usable performance. That the able-bodied data points weakly the same way, and
-the single-subject pilot pointed the opposite way, illustrates how readily a
-small cohort misleads on this question.
+\paragraph{Sensor selection matters more than architecture, and differs by
+population.} The largest single effect we measured was neither architectural
+nor algorithmic: for the amputee participants, removing the inertial channels
+was worth approximately $+0.6$ $R^2$ and was the difference between failure and
+usable performance. Adding inertial measurement to sEMG is well established to
+help gesture \emph{classification} over gross movements \cite{krasoulis2017},
+and it is reasonable that the benefit does not carry to intrinsic finger-joint
+regression from a fixed posture, where limb pose is uninformative and the
+inertial channels contribute mainly drift. What we did not expect is the sign
+reversal for the amputee participants, where those channels are not merely
+uninformative but actively harmful. A plausible reading is that inertial
+sensors on a residual limb track compensatory whole-limb motion that is
+correlated with effort but not with the mirrored finger kinematics being
+regressed. With two participants we cannot establish that mechanism, only the
+effect --- which is consistent in both of them.
 
 %% ===================================================================
 \section{Limitations}
@@ -672,11 +679,12 @@ small cohort misleads on this question.
         was used. Dampfhoffer et al. show that comparisons of this form
         systematically favour spiking models because they omit memory traffic
         \cite{dampfhoffer2023}. Our figures should therefore not be placed
-        alongside measured results: Zanghieri et al. report $13\times$ lower
-        energy per inference for an event-based decoder on this dataset
-        \emph{measured on a microcontroller} \cite{zanghieri2023}, and a
-        measured figure an order of magnitude smaller than our estimated one
-        is the more trustworthy number, not the weaker one.
+        alongside deployment-based results: Zanghieri et al. report $13\times$ lower
+        energy per inference for an event-based decoder on this dataset,
+        for an implementation running on an ARM Cortex-M4 microcontroller
+        \cite{zanghieri2023}. A figure obtained from a real deployment, even
+        though it is an order of magnitude smaller than our estimate, is the
+        more trustworthy kind of number.
   \item \textbf{Spiking does not guarantee accuracy parity.} Ceolini et al.
         measured neuromorphic systems as markedly less accurate than a
         conventional baseline on EMG alone, with parity emerging only after
