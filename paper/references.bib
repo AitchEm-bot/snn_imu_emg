@@ -1,23 +1,291 @@
-%% FIRST DRAFT bibliography.
+%% Bibliography for the BSPC submission.
 %%
-%% VERIFIED entries below were checked against the published record and carry
-%% real venue/volume/page data. Entries still marked PLACEHOLDER are topic slots
-%% only -- they must be replaced with real references before submission. No
-%% bibliographic detail in this file is invented: where a field was not
-%% confirmed it is omitted or the entry is left as a placeholder.
+%% Every entry below was verified against Crossref / PubMed / publisher or
+%% repository records. Nothing is reconstructed from memory. Where a field
+%% could not be confirmed, or where sources disagree, the entry carries a note
+%% saying so -- those are the only places a human still needs to check.
+%%
+%% "Full text read" / "abstract only" is recorded per entry, because several
+%% numbers in this paper's discussion are quoted from sources that were only
+%% read at abstract level and must not be quoted more precisely than that.
 
-%% ------------------------------------------------------------------ VERIFIED
+%% ===================== DATASET AND TASK =====================
 
 @article{krasoulis2019,
   author  = {Krasoulis, Agamemnon and Vijayakumar, Sethu and Nazarpour, Kianoush},
-  title   = {Effect of user practice on prosthetic finger control with an
-             intuitive myoelectric decoder},
+  title   = {Effect of User Practice on Prosthetic Finger Control With an
+             Intuitive Myoelectric Decoder},
   journal = {Frontiers in Neuroscience},
   volume  = {13},
   pages   = {891},
   year    = {2019},
-  note    = {Article 891. Source publication for the NinaPro DB8 dataset.
-             Verified via UOW Library (Primo), open access}
+  doi     = {10.3389/fnins.2019.00891},
+  note    = {Source publication for NinaPro DB8. Open access; full text read.
+             Reports median multivariate R2 = 0.63 on the test block (5 DoAs,
+             regularised Wiener filter); 0.72 train, 0.59 validation}
+}
+
+@inproceedings{atzori2012,
+  author    = {Atzori, Manfredo and Gijsberts, Arjan and Heynen, Simone and
+               Hager, Anne-Gabrielle Mittaz and Deriaz, Olivier and
+               van der Smagt, Patrick and Castellini, Claudio and
+               Caputo, Barbara and M{\"u}ller, Henning},
+  title     = {Building the {Ninapro} database: A resource for the biorobotics
+               community},
+  booktitle = {2012 4th IEEE RAS \& EMBS International Conference on Biomedical
+               Robotics and Biomechatronics (BioRob)},
+  pages     = {1258--1265},
+  year      = {2012},
+  note      = {Verified via UOW Library (Primo); open access}
+}
+
+@article{jiang2012,
+  author  = {Jiang, Ning and Dosen, Strahinja and M{\"u}ller, Klaus-Robert and
+             Farina, Dario},
+  title   = {Myoelectric Control of Artificial Limbs---Is There a Need to Change
+             Focus? [In the Spotlight]},
+  journal = {IEEE Signal Processing Magazine},
+  volume  = {29},
+  number  = {5},
+  year    = {2012},
+  doi     = {10.1109/MSP.2012.2203480},
+  note    = {PAGE RANGE UNVERIFIED: Web of Science gives 147--150, AAU VBN gives
+             148--152, Crossref returns a corrupt range. Confirm on IEEE Xplore
+             before submission. Paywalled; abstract only}
+}
+
+@article{krasoulis2017,
+  author  = {Krasoulis, Agamemnon and Kyranou, Iris and Erden, Mustafa Suphi and
+             Nazarpour, Kianoush and Vijayakumar, Sethu},
+  title   = {Improved prosthetic hand control with concurrent use of myoelectric
+             and inertial measurements},
+  journal = {Journal of NeuroEngineering and Rehabilitation},
+  volume  = {14},
+  number  = {1},
+  pages   = {71},
+  year    = {2017},
+  doi     = {10.1186/s12984-017-0284-4},
+  note    = {Open access; full text read. sEMG+IMU CLASSIFICATION, within
+             session, 40 gross movements: 82.7\% vs ~60\% for sEMG alone.
+             This is the prior expectation our sensor result does not transfer}
+}
+
+%% ===================== CONVOLUTIONAL AND SEQUENCE MODELS =====================
+
+@inproceedings{zanghieri2021,
+  author    = {Zanghieri, Marcello and Benatti, Simone and Burrello, Alessio and
+               Kartsch Morinigo, Victor Javier and Meattini, Roberto and
+               Palli, Gianluca and Melchiorri, Claudio and Benini, Luca},
+  title     = {{sEMG}-based Regression of Hand Kinematics with Temporal
+               Convolutional Networks on a Low-Power Edge Microcontroller},
+  booktitle = {2021 IEEE International Conference on Omni-Layer Intelligent
+               Systems (COINS)},
+  pages     = {1--6},
+  year      = {2021},
+  doi       = {10.1109/COINS51742.2021.9524188},
+  note      = {Green OA but repository copies bot-blocked; ABSTRACT ONLY plus
+               results table as reproduced in Leroux et al. 2023. DB8, 5 DoAs,
+               MAE 6.89 deg, 70.9 kB int8, 4.76 ms, 0.243 mJ/inference on GAP8.
+               Do not quote beyond these figures without the PDF}
+}
+
+@article{manneschi2026,
+  author  = {Manneschi, Luca and Ellis, Matthew O. A. and Donati, Elisa},
+  title   = {Beyond Subject-Specific Models in Dynamical Human--Machine
+             Interaction: Benchmarking and Optimization Strategies},
+  journal = {IEEE Transactions on Neural Networks and Learning Systems},
+  volume  = {37},
+  number  = {9},
+  pages   = {4261--4274},
+  year    = {2026},
+  doi     = {10.1109/TNNLS.2026.3662308},
+  note    = {Open access (CC-BY); full text read. Current DB8 SoA: TCN MAE 5.45.
+             Cross-subject POOLED: LSTM 5.57 / TCN 5.70; genuinely held-out
+             one-shot: 8.50--8.70. That distinction is load-bearing for our
+             cross-subject result}
+}
+
+@article{ameri2019,
+  author  = {Ameri, Ali and Akhaee, Mohammad Ali and Scheme, Erik and
+             Englehart, Kevin},
+  title   = {Regression convolutional neural network for improved simultaneous
+             {EMG} control},
+  journal = {Journal of Neural Engineering},
+  volume  = {16},
+  number  = {3},
+  pages   = {036015},
+  year    = {2019},
+  doi     = {10.1088/1741-2552/ab0e2e},
+  note    = {Accepted manuscript read via UNB Scholar. Own data, 2-DoF wrist,
+             within session. Not numerically comparable to ours}
+}
+
+@inproceedings{koch2020,
+  author    = {Koch, Philipp and Dreier, Mark and Larsen, Alexander and
+               Parbs, Tim J. and Maass, Marco and Phan, Huy and Mertins, Alfred},
+  title     = {Regression of Hand Movements from {sEMG} Data with Recurrent
+               Neural Networks},
+  booktitle = {2020 42nd Annual International Conference of the IEEE Engineering
+               in Medicine \& Biology Society (EMBC)},
+  pages     = {3783--3787},
+  year      = {2020},
+  doi       = {10.1109/EMBC44109.2020.9176278},
+  note      = {Paywalled; ABSTRACT ONLY. The MAE 7.04 deg attributed to this
+               paper is secondhand via Leroux et al. 2023 Table 1 -- cite it as
+               "as reported in" or obtain the PDF. Also argues for regression
+               over classification, and raises dataglove ground-truth noise}
+}
+
+%% ===================== SPIKING AND NEUROMORPHIC PRIOR ART =====================
+
+@inproceedings{leroux2023,
+  author    = {Leroux, Nathan and Finkbeiner, Jan and Neftci, Emre},
+  title     = {Online Transformers with Spiking Neurons for Fast Prosthetic Hand
+               Control},
+  booktitle = {2023 IEEE Biomedical Circuits and Systems Conference (BioCAS)},
+  pages     = {1--6},
+  year      = {2023},
+  doi       = {10.1109/BIOCAS58349.2023.10388996},
+  note      = {Preprint arXiv:2303.11860; arXiv full text read, IEEE version not.
+               USES THE SAME DB8 SPLIT AS THIS PAPER (train acq 1,2 / test acq 3)
+               and reports spiking variants as accuracy-neutral (6.08--6.16 vs
+               6.10 deg) with MAC count falling 5.3 -> 1.0 MMAC. Quoted numbers
+               are from arXiv v1, not the 6-page IEEE version}
+}
+
+@inproceedings{baracat2025,
+  author    = {Baracat, Farah and Manneschi, Luca and Donati, Elisa},
+  title     = {Heterogeneous Population Encoding for Multi-joint Regression using
+               {sEMG} Signals},
+  booktitle = {2025 Neuro Inspired Computational Elements (NICE)},
+  pages     = {1--6},
+  year      = {2025},
+  doi       = {10.1109/NICE65350.2025.11065840},
+  note      = {Preprint arXiv:2501.15347; full text read. LIF population encoder
+               with a LINEAR readout, not a trained SNN. MAE 9.67 -> 8.06 deg
+               going 1 -> 16 neurons per population, then plateaus -- an
+               independent echo of capacity saturation. Train/test split is not
+               stated in the paper; do not assert it}
+}
+
+@inproceedings{zanghieri2023,
+  author    = {Zanghieri, Marcello and Benatti, Simone and Benini, Luca and
+               Donati, Elisa},
+  title     = {Event-based Low-Power and Low-Latency Regression Method for Hand
+               Kinematics from Surface {EMG}},
+  booktitle = {2023 9th International Workshop on Advances in Sensors and
+               Interfaces (IWASI)},
+  pages     = {293--298},
+  year      = {2023},
+  doi       = {10.1109/IWASI58316.2023.10164372},
+  note      = {Green OA at ZORA but bot-blocked; ABSTRACT ONLY. Claims 9x less
+               memory, 13x less energy per inference, 10x shorter latency,
+               MEASURED on an STM32 F401. DB8 MAE 8.84 deg is secondhand via
+               Baracat 2025. This is the measured-hardware energy precedent our
+               estimated figure must be stated against}
+}
+
+@article{ceolini2020,
+  author  = {Ceolini, Enea and Frenkel, Charlotte and Shrestha, Sumit Bam and
+             Taverni, Gemma and Khacef, Lyes and Payvand, Melika and
+             Donati, Elisa},
+  title   = {Hand-Gesture Recognition Based on {EMG} and Event-Based Camera
+             Sensor Fusion: A Benchmark in Neuromorphic Computing},
+  journal = {Frontiers in Neuroscience},
+  volume  = {14},
+  pages   = {637},
+  year    = {2020},
+  doi     = {10.3389/fnins.2020.00637},
+  note    = {Open access; full text read. Measured neuromorphic energy on Loihi
+             and ODIN+MorphIC. IMPORTANT COUNTERWEIGHT: on EMG ALONE the
+             neuromorphic systems were clearly LESS accurate than the GPU ANN
+             (55.7\% / 53.6\% vs 68.1\%); parity only after fusing vision}
+}
+
+@article{dampfhoffer2023,
+  author  = {Dampfhoffer, Manon and Mesquida, Thomas and Valentian, Alexandre and
+             Anghel, Lorena},
+  title   = {Are {SNNs} Really More Energy-Efficient Than {ANNs}? An In-Depth
+             Hardware-Aware Study},
+  journal = {IEEE Transactions on Emerging Topics in Computational Intelligence},
+  volume  = {7},
+  number  = {3},
+  pages   = {731--741},
+  year    = {2023},
+  doi     = {10.1109/TETCI.2022.3214509},
+  note    = {Green OA at cea.hal.science/cea-03852141; ABSTRACT ONLY. NOTE the
+             HAL record shows the early-access preprint (vol 2022, pp 1-11) --
+             the Crossref values above are the final version. Argues
+             operation-count comparisons that omit memory accesses overstate the
+             SNN advantage; SNNs compete at 0.15--1.38 spikes per synapse per
+             inference. This is the standard critique of our energy method}
+}
+
+%% ===================== BASELINES AND DECODERS =====================
+
+@article{hahne2014,
+  author  = {Hahne, Janne M. and Biessmann, Felix and Jiang, Ning and
+             Rehbaum, Hubertus and Farina, Dario and Meinecke, Frank C. and
+             M{\"u}ller, Klaus-Robert and Parra, Lucas C.},
+  title   = {Linear and Nonlinear Regression Techniques for Simultaneous and
+             Proportional Myoelectric Control},
+  journal = {IEEE Transactions on Neural Systems and Rehabilitation Engineering},
+  volume  = {22},
+  number  = {2},
+  pages   = {269--279},
+  year    = {2014},
+  doi     = {10.1109/TNSRE.2014.2305520},
+  note    = {Paywalled; ABSTRACT ONLY -- no numbers obtained, do not quote any.
+             Surname is Biessmann (Crossref renders "Biebmann" from a bad
+             eszett transliteration). Licenses our ridge baseline: linear models
+             match kernel ridge at far lower cost given sensible features}
+}
+
+@article{bao2021,
+  author  = {Bao, Tianzhe and Zhao, Yihui and Zaidi, Syed Ali Raza and
+             Xie, Shengquan and Yang, Pengfei and Zhang, Zhiqiang},
+  title   = {A deep {Kalman} filter network for hand kinematics estimation using
+             {sEMG}},
+  journal = {Pattern Recognition Letters},
+  volume  = {143},
+  pages   = {88--94},
+  year    = {2021},
+  doi     = {10.1016/j.patrec.2021.01.001},
+  note    = {Green OA at White Rose; full text read. ONE OF ONLY TWO SOURCES OF
+             R2 ON DB8: able-bodied CNN 0.64, CNN-LSTM 0.69, DKFN 0.73;
+             amputees 0.57 / 0.66 / 0.68 -- on 3 finger DoFs decoded
+             SEPARATELY. Calls the DB8 split "inter-session". NOTE the White
+             Rose record has a different author order and misspells Yang as
+             "Yen"; the Crossref order above is correct}
+}
+
+@inproceedings{krasoulis2015,
+  author    = {Krasoulis, Agamemnon and Vijayakumar, Sethu and Nazarpour, Kianoush},
+  title     = {Evaluation of regression methods for the continuous decoding of
+               finger movement from surface {EMG} and accelerometry},
+  booktitle = {2015 7th International IEEE/EMBS Conference on Neural Engineering
+               (NER)},
+  pages     = {631--634},
+  year      = {2015},
+  doi       = {10.1109/NER.2015.7146702},
+  note      = {Paywalled; ABSTRACT ONLY, no numbers obtained. Linear ridge vs
+               kernel ridge on sEMG PLUS ACCELEROMETRY, from the DB8 authors:
+               the nonlinear advantage disappears when generalising to unseen
+               movements. Prior evidence that capacity advantages are
+               protocol-dependent}
+}
+
+%% ===================== ENERGY MODEL AND HARDWARE =====================
+
+@inproceedings{horowitz2014,
+  author    = {Horowitz, Mark},
+  title     = {1.1 Computing's energy problem (and what we can do about it)},
+  booktitle = {2014 IEEE International Solid-State Circuits Conference Digest
+               of Technical Papers (ISSCC)},
+  pages     = {10--14},
+  year      = {2014},
+  doi       = {10.1109/ISSCC.2014.6757323},
+  note      = {Source of the 45 nm per-operation energy constants used here}
 }
 
 @article{davies2018,
@@ -32,85 +300,4 @@
   pages   = {82--99},
   year    = {2018},
   doi     = {10.1109/MM.2018.112130359}
-}
-
-@inproceedings{horowitz2014,
-  author    = {Horowitz, Mark},
-  title     = {1.1 Computing's energy problem (and what we can do about it)},
-  booktitle = {2014 IEEE International Solid-State Circuits Conference Digest
-               of Technical Papers (ISSCC)},
-  pages     = {10--14},
-  year      = {2014},
-  doi       = {10.1109/ISSCC.2014.6757323},
-  note      = {Source of the 45 nm per-operation energy constants used here}
-}
-
-@inproceedings{atzori2012,
-  author    = {Atzori, Manfredo and Gijsberts, Arjan and Heynen, Simone and
-               Hager, Anne-Gabrielle Mittaz and Deriaz, Olivier and
-               van der Smagt, Patrick and Castellini, Claudio and
-               Caputo, Barbara and M{\"u}ller, Henning},
-  title     = {Building the {Ninapro} database: A resource for the biorobotics
-               community},
-  booktitle = {2012 4th IEEE RAS \& EMBS International Conference on Biomedical
-               Robotics and Biomechatronics (BioRob)},
-  pages     = {1258--1265},
-  year      = {2012},
-  note      = {Verified via UOW Library (Primo), open access}
-}
-
-%% -------------------------------------------------------------- PLACEHOLDERS
-%% TODO: each of these is a topic slot. Replace with a real citation and move
-%% it into the VERIFIED block above. Candidate leads noted where found.
-
-@misc{placeholder_emg_regression,
-  title = {PLACEHOLDER -- review or representative work on continuous sEMG-based
-           hand-kinematics regression (as distinct from gesture classification)},
-  note  = {Replace before submission}
-}
-
-@misc{placeholder_cnn_emg,
-  title = {PLACEHOLDER -- convolutional models for sEMG decoding. Lead:
-           Zanghieri et al., sEMG-based regression of hand kinematics with
-           temporal convolutional networks on a low-power edge microcontroller
-           -- verify full metadata},
-  note  = {Replace before submission}
-}
-
-@misc{placeholder_seq_models,
-  title = {PLACEHOLDER -- recurrent / transformer sequence models for sEMG
-           kinematics. Lead: online transformers with spiking neurons for fast
-           prosthetic hand control, arXiv:2303.11860 -- verify},
-  note  = {Replace before submission}
-}
-
-@misc{placeholder_snn_biosignal,
-  title = {PLACEHOLDER -- spiking networks applied to sEMG decoding. Lead:
-           heterogeneous population encoding for multi-joint regression using
-           sEMG signals, arXiv:2501.15347 -- verify; this is directly comparable
-           work on the same dataset and should be discussed, not just cited},
-  note  = {Replace before submission}
-}
-
-@misc{placeholder_snn_efficiency,
-  title = {PLACEHOLDER -- energy efficiency argument for spiking networks at
-           the edge},
-  note  = {Replace before submission}
-}
-
-@misc{placeholder_ridge,
-  title = {PLACEHOLDER -- classical feature-based linear decoders for sEMG},
-  note  = {Replace before submission}
-}
-
-@misc{placeholder_crossday,
-  title = {PLACEHOLDER -- cross-day / cross-session evaluation and performance
-           degradation in sEMG interfaces},
-  note  = {Replace before submission}
-}
-
-@misc{placeholder_adaptation,
-  title = {PLACEHOLDER -- domain adaptation / self-recalibration for sEMG
-           session shift and electrode displacement},
-  note  = {Replace before submission}
 }
