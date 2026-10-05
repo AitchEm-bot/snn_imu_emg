@@ -150,14 +150,19 @@ multivariate $R^2$ of $0.63$ on the held-out acquisition \cite{krasoulis2019}.
 \paragraph{Decoders on DB8} The dataset has accumulated a well-defined
 accuracy ladder, almost universally reported as mean absolute error in degrees
 over the five mapped degrees of actuation: a temporal convolutional network
-deployed on a microcontroller at $6.89^\circ$ \cite{zanghieri2021}, recurrent
-models at $7.04^\circ$ \cite{koch2020}, online transformers at $6.10^\circ$
+deployed on a microcontroller at $6.89^\circ$ \cite{zanghieri2021}, a recurrent
+model at $7.04^\circ$ \cite{koch2020}, online transformers at $6.10^\circ$
 \cite{leroux2023}, and an optimised TCN at $5.45^\circ$, which also finds that
 convolutional models outperform transformers and neural ODEs on this task
 \cite{manneschi2026}. Only two studies report $R^2$: Krasoulis et al.
 ($0.63$, five degrees of actuation) \cite{krasoulis2019} and Bao et al.
 ($0.64$--$0.73$ able-bodied, $0.57$--$0.68$ amputee, three finger degrees of
-freedom decoded separately) \cite{bao2021}. Linear and kernel decoders remain
+freedom decoded separately) \cite{bao2021}. It is worth noting that the five
+degrees of actuation used by almost all of this work are linear combinations of
+the glove's eighteen degrees of freedom, constructed in part to ``discard or
+downscale irrelevant DoFs'' \cite{zanghieri2021}; regressing the eighteen raw
+channels, as we do, is therefore a deliberately harder target and its scores
+are not interchangeable with theirs. Linear and kernel decoders remain
 competitive baselines: Hahne et al. found that with suitable feature transforms
 linear models match kernel ridge regression at far lower cost \cite{hahne2014},
 and the DB8 authors earlier found the nonlinear advantage disappears when
@@ -175,20 +180,40 @@ $6.10^\circ$) while reducing multiply--accumulate counts from $5.3$ to
 $1.0$~MMAC \cite{leroux2023}. Baracat et al. used a heterogeneous
 integrate-and-fire population encoder with a linear readout and observed
 accuracy saturating at around sixteen neurons per population \cite{baracat2025}.
-Zanghieri et al. reported an event-based encoding deployed on a
-microcontroller with $13\times$ lower \emph{measured} energy per inference than
-a comparable network \cite{zanghieri2023}. Our contribution is therefore not
-that spiking computation can be cheap on this task --- that is established ---
-but the conditions under which it is, which we address by sweeping capacity on
-both sides rather than comparing single operating points.
+Zanghieri et al. applied a delta-modulation event encoding to the sEMG and
+read it out with plain linear regression, reaching $8.84 \pm 2.26^\circ$
+against $6.89 \pm 2.08^\circ$ for their own temporal convolutional network, and
+reported $9.8\times$ smaller memory, $10.6\times$ shorter latency and
+$13.3\times$ lower energy per inference for an implementation on an ARM
+Cortex-M4 \cite{zanghieri2023}. Our contribution is therefore not that spiking
+or event-driven computation can be cheap on this task --- that is established
+--- but the conditions under which it is, which we address by sweeping capacity
+on both sides rather than comparing single operating points.
+
+It should also be recorded that the question we ask about operating points has
+a partial precedent on this dataset. Zanghieri et al. swept the channel count
+of their network's last convolutional block over six values and found that
+``the smallest and largest \ldots\ show higher errors'', locating the optimum
+in the interior of the range \cite{zanghieri2021}. What has not been done, and
+what Section~\ref{sec:res-capacity} reports, is to sweep \emph{both} members of
+a cross-architecture comparison and ask whether the comparison itself survives.
 
 \paragraph{Energy accounting} Energy for spiking models is commonly estimated
 from operation counts and published per-operation constants
 \cite{horowitz2014,davies2018}. Dampfhoffer et al. argue that such comparisons
 systematically overstate the spiking advantage because they omit memory
 traffic, and that parity with efficient conventional implementations requires
-spike sparsity in a specific range \cite{dampfhoffer2023}. Measured neuromorphic
-results are scarcer and more equivocal: Ceolini et al. measured large energy
+spike sparsity in a specific range, because an event-driven implementation
+``cannot leverage data reuse due to the non-flexible and non-predictable order
+of computations driven by spikes'' \cite{dampfhoffer2023}. This dataset
+provides an unusually direct way to see the size of that omission: Zanghieri et
+al. measured the energy of a 3.16~MMAC quantised network on the GAP8
+microcontroller by integrating the consumed current over the inference
+interval, obtaining $0.243$~mJ \cite{zanghieri2021} --- which works out to
+$76.9$~pJ per multiply--accumulate on silicon built for the purpose, against
+the $4.6$~pJ constant that operation-count estimates of the kind we use
+assume. We take this up in Section~\ref{sec:limitations}. Measured
+neuromorphic results are scarcer and more equivocal: Ceolini et al. measured large energy
 savings on Loihi for gesture classification, but found that on EMG \emph{alone}
 the neuromorphic systems were markedly \emph{less} accurate than a conventional
 baseline, with parity appearing only after fusing an event camera
@@ -508,7 +533,7 @@ $\times1.0$   & 1{,}026 & $0.517 \pm 0.111$ & $\times1.0$   & 57{,}818 & $\mathb
 \end{tabular}
 \end{table}
 
-Two observations follow, and they change the conclusion
+Three observations follow, and they change the conclusion
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{figures/fig7_capacity_frontier.png}
@@ -548,6 +573,16 @@ survive. The best spiking configuration ($0.584$) and the best convolutional
 configuration ($0.596$) differ by $0.012$, inside the pre-registered $0.02$
 gate. The appearance of a ceiling was an artefact of evaluating the spiking
 network only at its worst operating point.
+
+That an interior optimum exists at all is not without precedent here:
+Zanghieri et al. swept the width of their convolutional decoder on this dataset
+and likewise found both extremes worse than the middle \cite{zanghieri2021}.
+Our convolutional frontier does \emph{not} reproduce that --- it rises
+monotonically to $\times1.0$ and never enters an over-fitting regime, which is
+expected given that their sweep and ours scale different networks towards
+different targets. The asymmetry is itself the point: the interior optimum
+appears for one of the two architectures and not the other, so the width at
+which each is evaluated is not a neutral choice.
 
 We emphasise what this result is \emph{not}. It is not evidence that spiking
 computation is intrinsically efficient. Section~\ref{sec:res-sensors} shows
@@ -630,7 +665,13 @@ Three themes emerge.
 \paragraph{Calibration is a design factor, not a detail.} Whether a few
 seconds of the new block are spent re-fitting the input normaliser changes
 accuracy more than the choice between the two architectures does, and it does
-so without requiring any joint-angle ground truth. The two architectures also
+so without requiring any joint-angle ground truth. The intuition is not new ---
+Zanghieri et al., inspecting their decoder's residuals on this dataset, observe
+that the dominant error is a per-movement offset and remark that such offsets
+``can be easily compensated via session-specific recalibration''
+\cite{zanghieri2021} --- but we are not aware of it having been quantified
+against an uncalibrated control on both an architecture that needs it and one
+that does not. The two architectures also
 differ sharply in how much they need it: uncalibrated, the spiking network
 retains $0.328$ while the narrowest convolutional model falls to approximately
 zero. A model selected for uncalibrated robustness and a model selected for
@@ -673,18 +714,62 @@ effect --- which is consistent in both of them.
 \label{sec:limitations}
 
 \begin{enumerate}
-  \item \textbf{Energy is estimated, not measured, and the estimate is of a
-        kind known to be optimistic.} All energy figures derive from operation
-        counts and published per-operation constants. No neuromorphic hardware
-        was used. Dampfhoffer et al. show that comparisons of this form
-        systematically favour spiking models because they omit memory traffic
-        \cite{dampfhoffer2023}. Our figures should therefore not be placed
-        alongside deployment-based results: Zanghieri et al. report $13\times$ lower
-        energy per inference for an event-based decoder on this dataset,
-        for an implementation running on an ARM Cortex-M4 microcontroller
-        \cite{zanghieri2023}. A figure obtained from a real deployment, even
-        though it is an order of magnitude smaller than our estimate, is the
-        more trustworthy kind of number.
+  \item \textbf{Energy is estimated, not measured, and the absolute figures
+        are optimistic by at least an order of magnitude.} All energy figures
+        in this paper derive from operation counts multiplied by published
+        per-operation constants; no neuromorphic hardware, and indeed no
+        hardware of any kind, was used to obtain them. The scale of the
+        resulting optimism can be bounded on this very dataset. Zanghieri et
+        al. deployed a $3.16$~MMAC int8 temporal convolutional network on the
+        GAP8 microcontroller and measured its energy per inference by
+        integrating the consumed current over the computation interval,
+        obtaining $0.243$~mJ \cite{zanghieri2021}. That is $76.9$~pJ per
+        multiply--accumulate, $16.7\times$ the $4.6$~pJ constant we assume
+        \cite{horowitz2014}, on a parallel RISC-V cluster designed for exactly
+        this workload. Put concretely: our single most expensive estimate ---
+        the convolutional model at $\times1.0$, $12.6$~MMAC, $57.8~\mu$J ---
+        is \emph{four times smaller} than a measurement of a network with four
+        times fewer operations. Our nanojoule-scale spiking figures should be
+        read as operation counts in energy units, not as predictions of what
+        any device would draw.
+
+        The ratios we actually claim are less exposed than the absolute values,
+        because a large part of the shortfall is per-inference overhead that
+        both models would pay. But they are not unexposed, and the direction of
+        the remaining bias is known: Dampfhoffer et al. show that
+        operation-count comparisons systematically favour spiking models,
+        because the memory traffic they omit is relatively worse for sparse,
+        poorly localised event-driven access than for the dense, regular access
+        of a convolution \cite{dampfhoffer2023}. We also note, to avoid
+        overstating the contrast, that the $13.3\times$ energy reduction
+        reported for an event-based decoder on this dataset is not a power
+        measurement either: the power figure is taken from the
+        microcontroller's datasheet ($146~\mu$A/MHz, giving $40.5$~mW) and
+        multiplied by a measured latency \cite{zanghieri2023}. The honest
+        ordering is that a current-integration measurement
+        \cite{zanghieri2021} is the trustworthy kind of number, a
+        datasheet-power-times-measured-latency figure \cite{zanghieri2023} is
+        the next best, and an operation-count estimate such as ours is the
+        weakest of the three.
+  \item \textbf{We have not tested our networks against the published
+        sparsity criterion.} Dampfhoffer et al. put their critique in a form
+        that can be checked rather than merely cited: an integrate-and-fire
+        network is more efficient than an efficient conventional accelerator
+        only below $0.15$--$1.38$ spikes per synapse per inference, depending
+        on which conventional implementation it is compared against
+        \cite{dampfhoffer2023}. Our multi-rate design advances $222$ ticks per
+        prediction, so even the most permissive end of that window corresponds
+        to a mean firing probability below roughly $0.6\%$ per neuron per tick.
+        We report aggregate operation counts rather than per-synapse spike
+        rates and therefore cannot state here whether our networks fall inside
+        the window. We flag this as the single most informative check a reader
+        could apply to the energy claims in this paper, and as an open item
+        rather than a resolved one; it is computable from the per-run counts
+        our released code emits. Their analysis is derived for image
+        recognition on spatially expanded 8-bit digital accelerators, and
+        excludes static and communication energy, so the window should be read
+        as an order-of-magnitude guide rather than a threshold transplanted
+        intact to our setting.
   \item \textbf{Spiking does not guarantee accuracy parity.} Ceolini et al.
         measured neuromorphic systems as markedly less accurate than a
         conventional baseline on EMG alone, with parity emerging only after

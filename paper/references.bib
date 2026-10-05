@@ -48,10 +48,17 @@
   volume  = {29},
   number  = {5},
   year    = {2012},
+  pages   = {148--152},
   doi     = {10.1109/MSP.2012.2203480},
-  note    = {PAGE RANGE UNVERIFIED: Web of Science gives 147--150, AAU VBN gives
-             148--152, Crossref returns a corrupt range. Confirm on IEEE Xplore
-             before submission. Paywalled; abstract only}
+  note    = {PAGE RANGE RESOLVED 2026-10-06, and the conflict is the
+             publisher's own: IEEE Xplore states "Page(s): 152 - 150" and
+             Crossref and OpenAlex faithfully mirror that inverted range. The
+             piece is an "In the Spotlight" magazine department, so it is
+             printed non-contiguously, which is why Web of Science (147--150)
+             and AAU VBN (148--152) disagree. We use 148--152, from Aalborg's
+             repository, because Farina was at AAU and that record derives from
+             the authors' own deposit. Cite by DOI, which is unambiguous.
+             Abstract only -- no numbers are quoted from this paper}
 }
 
 @article{krasoulis2017,
@@ -83,10 +90,25 @@
   pages     = {1--6},
   year      = {2021},
   doi       = {10.1109/COINS51742.2021.9524188},
-  note      = {Green OA but repository copies bot-blocked; ABSTRACT ONLY plus
-               results table as reproduced in Leroux et al. 2023. DB8, 5 DoAs,
-               MAE 6.89 deg, 70.9 kB int8, 4.76 ms, 0.243 mJ/inference on GAP8.
-               Do not quote beyond these figures without the PDF}
+  address   = {Barcelona, Spain},
+  note      = {FULL TEXT READ 2026-10-06 via UoW institutional access; author
+               list and pages 1--6 cross-checked against Crossref (IEEE Xplore
+               displays only the first six of eight authors). DB8, 5 DoAs, MAE
+               6.89 deg, 70.9 kB int8, 3.16 MMAC, 4.76 ms, 0.243 mJ/inference.
+               CRITICAL: the energy is GENUINELY MEASURED -- "Computation
+               latency and energy consumption were measured experimentally",
+               E = V_DD * integral of measured current over the inference
+               interval, at V_DD = 1 V and 100 MHz (51.0 mW). This is the one
+               true hardware energy measurement on this dataset and is the
+               anchor our estimate must be stated against: 0.243 mJ / 3.16
+               MMAC = 76.9 pJ per MAC, 16.7x the 4.6 pJ constant we assume.
+               Also: same train-1,2/test-3 split as ours; swept Block III
+               channels over six values and found both extremes worse
+               (methods say 192, results say 196 -- their typo, so do not quote
+               the set); notes the 5 DoAs are linear combinations of the 18 DoF
+               chosen to "discard or downscale irrelevant DoFs"; remarks that
+               offsets "can be easily compensated via session-specific
+               recalibration"}
 }
 
 @article{manneschi2026,
@@ -184,14 +206,21 @@
   year      = {2023},
   doi       = {10.1109/IWASI58316.2023.10164372},
   address   = {Monopoli (Bari), Italy},
-  note      = {Body text paywalled; published abstract VERIFIED on IEEE Xplore
-               (conference 08-09 Jun 2023). States MAE 8.8+-2.3 deg on 5 DoAs on
-               DB8, "comparable with the SoA DNN", and 9x less memory, 13x less
-               energy and 10x shorter latency per inference for an
-               implementation on an STM32 F401 (ARM Cortex-M4). NOTE the
-               abstract does not use the word "measured" -- describe it as a
-               deployment-based figure, not a measurement, unless the body is
-               obtained}
+  note      = {FULL TEXT READ 2026-10-06 via UoW institutional access; authors
+               and pages 293--298 cross-checked against Crossref. Exact figures
+               are 9.8x memory, 10.6x latency, 13.3x energy (the abstract
+               rounds to 9/10/13); MAE 8.84+-2.26 deg against 6.89+-2.08 for
+               their own TCN, "consistent within 1 standard deviation" (they
+               reproduced the TCN to obtain its SD). CRITICAL: the energy is
+               NOT measured -- power is taken from the datasheet (146 uA/MHz at
+               84 MHz and 3.3 V, giving 40.5 mW) and multiplied by an
+               experimentally measured latency. So it ranks below Zanghieri
+               2021's current-integration measurement and above our pure
+               operation-count estimate. Readout is plain linear regression,
+               not a trained SNN; the STM32 F401RE is a conventional MCU with
+               no event-driven execution. Same train-1,2/test-3 split as ours,
+               per-subject, no multi-subject training. Code at
+               github.com/pulp-bio/event-based-semg-regression}
 }
 
 @article{ceolini2020,
@@ -222,12 +251,23 @@
   pages   = {731--741},
   year    = {2023},
   doi     = {10.1109/TETCI.2022.3214509},
-  note    = {Green OA at cea.hal.science/cea-03852141; ABSTRACT ONLY. NOTE the
-             HAL record shows the early-access preprint (vol 2022, pp 1-11) --
-             the Crossref values above are the final version. Argues
-             operation-count comparisons that omit memory accesses overstate the
-             SNN advantage; SNNs compete at 0.15--1.38 spikes per synapse per
-             inference. This is the standard critique of our energy method}
+  note    = {FULL TEXT READ 2026-10-06 via UoW institutional access (HAL copy
+             is bot-blocked); pages 731--741 confirmed on IEEE Xplore. Names
+             our exact method as the thing it criticises: "Most algorithmic
+             papers take into account only the number of MAC and AC operations
+             ... However, most of the energy consumption of neural networks in
+             specialized architectures does not come from the arithmetic
+             operations but from the associated memory accesses." The
+             mechanism, verbatim: "SNN event-based implementations can not
+             leverage data reuse due to the non-flexible and non-predictable
+             order of computations driven by spikes." Quantitative criterion:
+             SNNs compete with efficient ANN implementations only between 0.15
+             and 1.38 spikes per synapse per inference, and for the IF model
+             N_spikes/syn must be below 1.38 regardless of topology. SCOPE: the
+             study is image recognition, convolutional and fully connected
+             layers, 8 bit, spatially expanded digital accelerators; static
+             energy and communication are explicitly out of scope, though the
+             authors state the conclusions carry to recurrent topologies}
 }
 
 %% ===================== BASELINES AND DECODERS =====================
