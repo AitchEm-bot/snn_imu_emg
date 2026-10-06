@@ -219,10 +219,15 @@ the neuromorphic systems were markedly \emph{less} accurate than a conventional
 baseline, with parity appearing only after fusing an event camera
 \cite{ceolini2020}. We return to both points in Section~\ref{sec:limitations}.
 
-\paragraph{Inertial channels} Krasoulis et al. showed that adding inertial
+\paragraph{Inertial channels} There is a clear prior expectation that these
+channels should help. Krasoulis et al. showed that adding inertial
 measurements to sEMG substantially improves gesture \emph{classification}
 (82.7\% against roughly 60\%) for a set of forty gross movements
-\cite{krasoulis2017}. That expectation is the one our sensor results test, and
+\cite{krasoulis2017}, and the same group had earlier paired sEMG with
+accelerometry for continuous finger decoding \cite{krasoulis2015}. DB8's
+sensors are Delsys Trigno \emph{IM} units, which carry inertial measurement
+alongside the electrode \cite{zanghieri2021}, and the distributed files
+include those channels. That expectation is the one our sensor results test, and
 do not reproduce, in the different setting of continuous intrinsic finger-joint
 regression from a fixed posture.
 
