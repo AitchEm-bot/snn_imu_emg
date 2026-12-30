@@ -27,8 +27,7 @@
 # on a smaller box; the subsample is uniform, so it stays a uniform sample of A3.
 set -u
 
-ROOT="C:/Users/MIS/Desktop/Coding/Research_Projects/snn_imu_emg"
-PY="C:/Users/MIS/Desktop/Coding/Research_Projects/.venv311/Scripts/python.exe"
+. "$(dirname "$0")/_env.sh"                # sets ROOT and PY
 OUT="$ROOT/results/ablation"
 LOGS="$ROOT/results/logs/ablation"
 mkdir -p "$OUT" "$LOGS"

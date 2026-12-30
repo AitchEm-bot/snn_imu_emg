@@ -95,7 +95,8 @@ def test_every_citation_resolves():
 
 def test_tex_has_no_control_characters():
     """A lost backslash has shown up here as a stray CR mid-command."""
-    tex = TEX.read_text(encoding="utf-8", newline="")
+    with TEX.open(encoding="utf-8", newline="") as fh:   # read_text(newline=) needs 3.13
+        tex = fh.read()
     stray = [hex(ord(c)) for c in tex if ord(c) < 32 and c not in "\n\r\t"]
     assert not stray, "control characters in the tex: %s" % stray[:10]
 

@@ -28,8 +28,7 @@
 # Writes to results/probe/ only.
 set -u
 
-ROOT="C:/Users/MIS/Desktop/Coding/Research_Projects/snn_imu_emg"
-PY="C:/Users/MIS/Desktop/Coding/Research_Projects/.venv311/Scripts/python.exe"
+. "$(dirname "$0")/_env.sh"                # sets ROOT and PY
 OUT="$ROOT/results/probe"
 LOGS="$ROOT/results/logs/probe"
 mkdir -p "$OUT" "$LOGS"
