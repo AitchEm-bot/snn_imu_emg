@@ -46,8 +46,9 @@ SNN energies here use the full price: every neuron update and the output layer a
 ### Read these numbers with care
 
 - Energy is estimated from operation counts and published 45 nm costs. Nothing was measured on hardware, and memory access is not counted. Counting it would shrink the SNN's advantage.
-- The CNN may be under-trained: it had 12 epochs, the SNN up to 60.
+- The CNN was under-trained: it had 12 epochs, the SNN up to 60. First results with 60 epochs raise the smaller sEMG CNNs by about 0.03 to 0.07.
 - The smaller SNNs were never run on sEMG alone, where the CNN did best.
+- Both are being fixed in [one last round of runs](extra_runs/README.md), so the numbers on this page will change.
 - The resampling filters look ahead, so this is offline decoding, not a real-time controller.
 
 ## Reproduce it
@@ -78,7 +79,7 @@ pip install numpy==2.4.6 scipy==1.17.1 -r requirements.txt
 python -m pytest tests -q
 ```
 
-The CPU build is deliberate. The SNN steps through 222 small time steps per window, and we measured it slower on an RTX 4060 (34 windows/s) than on one CPU thread (56 windows/s). More cores help because runs go side by side.
+The CPU build is deliberate. The SNN steps through 222 small time steps per window, and we measured it slower on an RTX 4060 (34 windows/s) than on one CPU thread (56 windows/s). More cores help because runs go side by side. The [extra runs](extra_runs/README.md) do use a GPU, by training many SNNs at once.
 
 The run scripts are Bash. On Windows, use Git Bash.
 
@@ -134,15 +135,18 @@ The repo holds the combined results, not the trained weights, the per-run files 
 ## What is where
 
 ```
+extra_runs/  the last round of runs: plan, code and report
 configs/     settings for data, encoders, both networks and energy costs
 src/sie/     the library: data, encoding, models, training, metrics
 scripts/     numbered steps 00 to 13, and the shell scripts that chain them
 tests/       checks on splits, encoders, energy counting and the scripts
 results/     saved results (uni/summary.json is the final one)
 paper/       figure and statistics scripts, with their data
-notebooks/   the Colab runner
+notebooks/   the Colab notebooks (extra_runs_full.ipynb is the current one)
 docs/        design, plan, lab record and run guides
 ```
+
+Working on this repo with an AI assistant? Point it at [`AGENTS.md`](AGENTS.md).
 
 [`scripts/README.md`](scripts/README.md) says what each script does, and [`results/README.md`](results/README.md) says which result files are final and which are early single-person tests.
 

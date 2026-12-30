@@ -99,6 +99,6 @@ if [ "$DRY" = "0" ] && [ -n "$DRIVE" ]; then
   echo "== sync       every $SYNC_MINUTES min -> $DRIVE (and once at exit)"
 fi
 
-bash "$ROOT/scripts/run_uni.sh" "$@"
+bash "$ROOT/${SIE_RUNNER:-scripts/run_uni.sh}" "$@"
 rc=$?
 exit $rc

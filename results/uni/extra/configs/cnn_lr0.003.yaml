@@ -1,0 +1,28 @@
+input:
+  view: resample_common
+  rate_hz: 1111
+  channels: 160
+  window_ms: 200
+  samples: 222
+train:
+  device: cpu
+  epochs: 60
+  batch_size: 64
+  optimizer: adam
+  lr: 0.003
+  weight_decay: 0.0001
+  lr_schedule: cosine
+  loss: mse
+  early_stopping_patience: 10
+  seed: 20260801
+capacity_matching:
+  enabled: true
+  target_metric: mean_r2
+  width_multipliers:
+  - 0.25
+  - 0.5
+  - 1.0
+  - 2.0
+checkpoint:
+  dir: results/models
+  save_best_on: val_mean_r2
