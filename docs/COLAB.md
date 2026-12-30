@@ -1,5 +1,10 @@
 # COLAB.md — running the validation campaign on Google Colab
 
+> **Note, 30 December 2026.** Written for the person who ran the study in September
+> 2026. All stages have since finished. To repeat the study, start with the
+> [README](../README.md) and use this for the Colab steps. "Tell Hani" meant the
+> repo owner; open a GitHub issue instead.
+
 Written for the researcher running this **without owning the code**. Everything
 you need is in this file or one click away from it. The university machine fell
 through, so Colab (ideally **Colab Pro**) is the vehicle; the science is

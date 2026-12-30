@@ -1,5 +1,8 @@
 # Final validation — settling the claims at n = 12
 
+> **Note, 30 December 2026.** This is the dated plan with its verdicts. Corrections
+> are listed at the end. For current figures use the [README](../README.md).
+
 This is the pre-registration for the last measurement campaign: the university
 run that either confirms or overturns, at twelve subjects, what two weeks of
 n = 1 work found. **Everything decision-relevant here is written down before the

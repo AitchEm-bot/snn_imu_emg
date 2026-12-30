@@ -1,5 +1,10 @@
 # Results — Multi-Rate SNN on NinaPro DB8
 
+> **Note, 30 December 2026.** This is the dated lab record, kept as it was written.
+> For current figures use the [README](../README.md). The 6.51× and 56–164× energy
+> ratios below use a simpler price that favours the SNN, and compare only with
+> all-sensor CNNs.
+
 > ## READ THIS FIRST — §B is the settled record (n = 12)
 >
 > **The project's goal was higher accuracy at lower energy. Only half of it was

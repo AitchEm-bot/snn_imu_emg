@@ -1,5 +1,9 @@
 # Architecture — Multi-Rate Spiking Neural Network for IMU + EMG Fusion
 
+> **Note, 30 December 2026.** Read this for how the design works. The outcomes it
+> quotes, such as 4.4×–5.7×, come from an early single-person test and were later
+> replaced. For current figures use the [README](../README.md).
+
 > **Research question.** Can a spiking neural network with modality-specific spike
 > encoders reconcile the mismatched sampling rates of IMU and EMG, and does it achieve
 > lower energy and latency than standard AI when deployed on neuromorphic hardware for

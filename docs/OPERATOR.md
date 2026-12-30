@@ -1,5 +1,8 @@
 # OPERATOR.md — briefing for the AI assisting this campaign
 
+> **Note, 30 December 2026.** Written for the original run in September 2026, which
+> has finished. Kept because it shows how the run was supervised.
+
 This file is written to be handed to an AI assistant (paste it whole into the
 chat, or let an agent read it from the repo). It is self-contained: everything
 an assistant needs to act correctly is on this page. Humans: `COLAB.md` is

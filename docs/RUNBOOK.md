@@ -1,5 +1,8 @@
 # Runbook — a dedicated machine
 
+> **Note, 30 December 2026.** The original run has finished. To repeat it, start with
+> the [README](../README.md).
+
 Everything needed to go from a clean checkout to the factor table that answers
 the research question (`VALIDATION.md` §0), on a machine you have for 48–96
 hours and cannot come back to.

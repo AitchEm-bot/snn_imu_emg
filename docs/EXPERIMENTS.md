@@ -1,5 +1,8 @@
 # Experiments — the ledger
 
+> **Note, 30 December 2026.** Dated lab record. For current figures use the
+> [README](../README.md).
+
 One row per experiment: the question it asked, what it found, in a sentence.
 Kept current. Findings marked **?** have not been run. Details and provenance in
 `RESULTS.md` (§A for everything from #5 on); the reasoning behind the order in

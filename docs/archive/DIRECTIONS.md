@@ -1,5 +1,8 @@
 # Directions — where this project is, and where it could go
 
+> **Note, 30 December 2026.** Written in August 2026 from single-person results that
+> were later replaced. For current figures use the [README](../../README.md).
+
 Written 2026-08-22, after the cross-session re-measurement (`RESULTS.md` §A).
 This is the step-back assessment, kept here so it is not lost in a chat log.
 It is opinion informed by measurement, not a result. Disagree with it freely.
