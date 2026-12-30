@@ -35,7 +35,8 @@ The pre-registered campaign of `VALIDATION.md`, run on Google Colab over
 **~270 h** (2026-09-04 → 09-20; the estimate was 80–140 h), **12 subjects × 3
 seeds**, one stage per design factor. Raw outputs live under `results/uni/` on
 the campaign Drive; the factor table is `summary.json`
-(sha256 `5379cf8029239072…`), figures in `results/uni/figures/`.
+(sha256 `5379cf8029239072…`; since V8 was added, `8980c1f8ebc268a9…`),
+figures in `results/uni/figures/`.
 
 **Audit status — every pre-registered guard green** (`COLAB.md` §7–§8):
 `mismatches: []`, `non_finite_dropped: 0`, `not_run: []`, 12 subjects at 3

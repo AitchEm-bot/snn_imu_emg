@@ -13,21 +13,16 @@ input:
   window_ms: 200              # identical to the SNN
   samples: 222                # 200 ms x 1111 Hz
 
-architecture:
-  type: conv1d
-  blocks:
-    - {out_channels: 64,  kernel: 15, stride: 2, pool: 2, bn: true, act: relu, dropout: 0.1}
-    - {out_channels: 128, kernel: 11, stride: 2, pool: 2, bn: true, act: relu, dropout: 0.1}
-    - {out_channels: 128, kernel:  7, stride: 1, pool: 2, bn: true, act: relu, dropout: 0.2}
-    - {out_channels: 256, kernel:  5, stride: 1, pool: 2, bn: true, act: relu, dropout: 0.2}
-  head:
-    global_pool: avg
-    hidden: [128]
-    outputs: 18
+# The network itself is defined by the defaults of Conv1dBaseline in
+# src/sie/models/cnn_baseline.py: four blocks of 64, 128, 128 and 256 channels,
+# kernel 5, stride 2, batch norm, ReLU, dropout 0.1, then global average pooling
+# and one linear layer to 18 outputs. An `architecture:` block used to sit here
+# with other kernel sizes. No code read it, so it was removed on 2026-12-30.
 
 train:
   device: cpu
-  epochs: 60
+  epochs: 60                  # scripts/run_uni.sh overrides this with 12, the
+                              # value behind every CNN result in the paper
   batch_size: 64
   optimizer: adam
   lr: 0.001
@@ -40,6 +35,7 @@ train:
 # The comparison is only meaningful at matched accuracy. If the CNN is far more
 # accurate, the SNN's energy advantage is not a result -- it is a capacity gap.
 # scripts/06 enforces energy.yaml -> fairness.max_r2_gap.
+# No code reads this block. scripts/run_uni.sh sets the widths with --width-sweep.
 capacity_matching:
   enabled: true
   target_metric: mean_r2

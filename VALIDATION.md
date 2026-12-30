@@ -344,3 +344,19 @@ able-bodied subjects; the V2 point estimate moves between 3.66× and 6.62×
 with the in-gate tie-break, because the CNN accuracy-vs-width curve is
 non-monotonic (quote the 1.68× floor when a single defensible number is
 needed); and no figure anywhere is a hardware measurement.
+
+## Corrections, 2026-12-30
+
+Added at the end so the dated plan above stays as it was. No result changed.
+
+- **SNN width (V8, section 1 and the V8 verdict).** "Peaks at ×0.25 in all ten
+  able-bodied subjects" is wrong. All ten score higher at ×0.25 than at ×1.0,
+  but the best width varies: ×0.25 in five, ×0.125 in two, ×0.15 in two and
+  ×0.1 in one (table in `RESULTS.md` §B.8). The nominal ×1.0 is also not the
+  least accurate width on average: ×0.06 is (0.507 against 0.517).
+- **SNN size at ×0.06.** 4,818 parameters, not 4,879. It is still within 5 % of
+  the CNN (4,638).
+- **Hash of `summary.json`.** The current file, with V8 included, is
+  `8980c1f8ebc268a9550777850ff3013dee2b10a587143a4357b1fc9d7b6f93e1`. The
+  `5379cf80…` hash in the audit trail above is the version committed on
+  2026-09-26, before V8 was added.
