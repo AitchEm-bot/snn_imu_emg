@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: If you use this code or these results, please cite it as below.
+type: software
+title: "snn_imu_emg: finger-joint angles from sEMG and motion sensors with spiking and convolutional networks"
+version: 1.0.0
+authors:
+  - family-names: Khot
+    given-names: Marwa
+    affiliation: University of Wollongong in Dubai
+  - family-names: Moustafa
+    given-names: Hani
+    affiliation: University of Wollongong in Dubai
+license: MIT
+repository-code: https://github.com/AitchEm-bot/snn_imu_emg
+keywords:
+  - electromyography
+  - spiking neural networks
+  - finger kinematics
+  - NinaPro DB8
