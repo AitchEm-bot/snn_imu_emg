@@ -12,6 +12,9 @@ results/tables/*
 results/logs/*
 !results/**/.gitkeep
 
+# output of paper/make_figures.py
+/figures/
+
 # python
 .venv/
 venv/

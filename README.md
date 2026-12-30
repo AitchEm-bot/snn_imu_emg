@@ -29,6 +29,10 @@ Accuracy is the median R² over the 18 joints, averaged over the ten able-bodied
 
 *Open markers: no calibration. Filled markers: calibrated. With all sensors, accuracy depends heavily on calibration. With sEMG alone it hardly moves.*
 
+![Change in accuracy when sensors are removed, for each person.](docs/images/fig3_sensors.png)
+
+*What happens when sensors are removed. Right of zero means the smaller sensor set did better. Yellow markers are the two people with an amputation.*
+
 **The SNN works best well below its nominal size.** At a quarter of the width it averaged 0.012 below the best all-sensor CNN and 0.047 below the best sEMG-only CNN. Neither gap was clear, which is not the same as showing they are equal.
 
 **The energy saving depends on what you compare with.** The six smaller SNNs used an estimated 8.3 to 76 times less energy than all-sensor CNNs of similar accuracy, but at most 9.5 times less than CNNs using sEMG alone. The full-size SNN needed more energy than its matched sEMG-only CNN.
@@ -78,7 +82,7 @@ The run scripts are Bash. On Windows, use Git Bash.
 
 ### 3. One participant
 
-This trains, scores and counts operations for participant 2: three SNNs at nominal width, and three sets of six CNN widths. It downloads about 3 GB, which is deleted once the smaller cache is built.
+This trains, scores and counts operations for participant 2: three SNNs at nominal width, and three sets of six CNN widths. It downloads about 2.2 GB, which is deleted once the smaller cache is built.
 
 ```bash
 export SIE_SUBJECTS="2"
@@ -105,7 +109,7 @@ docker compose run --rm sie --dry-run
 docker compose up -d && docker compose logs -f
 ```
 
-Plan for a long run. The first six stages took about 270 hours on a Colab machine with about 8 virtual cores, and the sEMG-only and width sweeps came on top of that. The download is about 36 GB in total and the cache about 4 GB. Each worker can need 3.6 GB of memory, so lower `SIE_JOBS` if you run short. Interrupted runs carry on where they stopped when you repeat the command.
+Plan for a long run. The first six stages took about 270 hours on a Colab machine with about 8 virtual cores, and the sEMG-only and width sweeps came on top of that. The download is about 25 GB in total and the cache about 4 GB. Each worker can need 3.6 GB of memory, so lower `SIE_JOBS` if you run short. Interrupted runs carry on where they stopped when you repeat the command.
 
 The last stage writes `results/uni/summary.json`, replacing the saved copy. `git checkout -- results/uni/summary.json` brings the original back.
 
