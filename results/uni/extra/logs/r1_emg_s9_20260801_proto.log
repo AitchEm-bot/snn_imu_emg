@@ -1,0 +1,44 @@
+INFO    windowed 56474 examples (200 ms / 20 ms stride): emg=222
+INFO    windowed 57630 examples (200 ms / 20 ms stride): emg=222
+INFO    windowed 13620 examples (200 ms / 20 ms stride): emg=222
+INFO    split: test = acquisition(s) [3], val = repetition(s) [9, 10] of the rest
+INFO           train 8000/92144, val 500/21960, test 13620/13620 (kept/available)
+INFO    delta calibrated: theta median 0.9473 (min 0.7244, max 1.391)
+INFO      emg    16 ch ->   32 units (delta)
+INFO    tick grid:
+base 1111 Hz, dt 0.900 ms, 222 ticks
+modality   arrivals   duty
+emg             222   1.000
+INFO    strict: test n=13620, calibration n=0
+INFO      cnn x0.25  mean +0.5491  median +0.5996
+INFO      cnn x0.5   mean +0.5580  median +0.6359
+INFO    windowed 56474 examples (200 ms / 20 ms stride): emg=222
+INFO    windowed 57630 examples (200 ms / 20 ms stride): emg=222
+INFO    windowed 13620 examples (200 ms / 20 ms stride): emg=222
+INFO    split: test = acquisition(s) [3], val = repetition(s) [9, 10] of the rest
+INFO           train 8000/92144, val 500/21960, test 6120/6120 (kept/available)
+INFO    delta calibrated: theta median 0.9473 (min 0.7244, max 1.391)
+INFO      emg    16 ch ->   32 units (delta)
+INFO    tick grid:
+base 1111 Hz, dt 0.900 ms, 222 ticks
+modality   arrivals   duty
+emg             222   1.000
+INFO    calibrated: test n=6120, calibration n=7500
+INFO      cnn x0.25  mean +0.5009  median +0.6540
+INFO      cnn x0.5   mean +0.5141  median +0.6751
+
+==============================================================================
+TEST-TIME PROTOCOL COMPARISON -- same weights, same session, both scored
+==============================================================================
+       model       STRICT mean/median     CALIBRATED mean/median
+------------------------------------------------------------------------------
+   CNN x0.25      0.5491 /    0.5996        0.5009 /    0.6540
+    CNN x0.5      0.5580 /    0.6359        0.5141 /    0.6751
+------------------------------------------------------------------------------
+  strict     test n= 13620  calibration n=0
+  calibrated test n=  6120  calibration n=7500
+
+  Both are real results. The strict column is the device with no
+  calibration step; the calibrated column is the device with one.
+  Report both -- the gap is the cost of donning the band.
+==============================================================================

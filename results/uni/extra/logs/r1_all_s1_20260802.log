@@ -1,0 +1,111 @@
+INFO    windowed 57304 examples (200 ms / 20 ms stride): emg=222, acc=30, gyro=30, mag=15
+INFO    windowed 57827 examples (200 ms / 20 ms stride): emg=222, acc=30, gyro=30, mag=15
+INFO    windowed 13218 examples (200 ms / 20 ms stride): emg=222, acc=30, gyro=30, mag=15
+INFO    split: test = acquisition(s) [3], val = repetition(s) [9, 10] of the rest
+INFO           train 8000/93180, val 500/21951, test 13218/13218 (kept/available)
+INFO    delta calibrated: theta median 1.042 (min 0.8166, max 1.468)
+INFO      emg    16 ch ->   32 units (delta)
+INFO    rate calibrated: 48 channels x 4 fields = 192 units
+INFO      acc    48 ch ->  192 units (rate)
+INFO    rate calibrated: 48 channels x 4 fields = 192 units
+INFO      gyro   48 ch ->  192 units (rate)
+INFO      mag   max_rate_hz capped 148 -> 74 Hz (its own sample rate)
+INFO    rate calibrated: 48 channels x 4 fields = 192 units
+INFO      mag    48 ch ->  192 units (rate)
+INFO    tick grid:
+base 1111 Hz, dt 0.900 ms, 222 ticks
+modality   arrivals   duty
+emg             222   1.000
+acc              29   0.131
+gyro             29   0.131
+mag              14   0.063
+INFO    common-rate view: 160 channels x 222 samples @ 1111 Hz
+INFO      (mag contributes ~14 interpolated samples per measured one)
+INFO    width x0.25: 32178 parameters
+INFO      [cnn-x0.25] epoch  0  train loss 0.4903  val R2 0.7264  (100.3s)
+INFO      [cnn-x0.25] epoch  1  train loss 0.2289  val R2 0.8177  (3.3s)
+INFO      [cnn-x0.25] epoch  2  train loss 0.1920  val R2 0.8275  (3.1s)
+INFO      [cnn-x0.25] epoch  3  train loss 0.1727  val R2 0.8450  (4.3s)
+INFO      [cnn-x0.25] epoch  4  train loss 0.1548  val R2 0.8452  (4.9s)
+INFO      [cnn-x0.25] epoch  5  train loss 0.1485  val R2 0.8507  (4.6s)
+INFO      [cnn-x0.25] epoch  6  train loss 0.1431  val R2 0.8511  (3.5s)
+INFO      [cnn-x0.25] epoch  7  train loss 0.1381  val R2 0.8591  (3.1s)
+INFO      [cnn-x0.25] epoch  8  train loss 0.1308  val R2 0.8532  (3.5s)
+INFO      [cnn-x0.25] epoch  9  train loss 0.1348  val R2 0.8579  (4.5s)
+INFO      [cnn-x0.25] epoch 10  train loss 0.1285  val R2 0.8542  (3.3s)
+INFO      [cnn-x0.25] epoch 11  train loss 0.1253  val R2 0.8586  (3.2s)
+INFO      [cnn-x0.25] epoch 12  train loss 0.1227  val R2 0.8666  (3.2s)
+INFO      [cnn-x0.25] epoch 13  train loss 0.1213  val R2 0.8707  (3.9s)
+INFO      [cnn-x0.25] epoch 14  train loss 0.1179  val R2 0.8684  (4.1s)
+INFO      [cnn-x0.25] epoch 15  train loss 0.1185  val R2 0.8697  (4.0s)
+INFO      [cnn-x0.25] epoch 16  train loss 0.1131  val R2 0.8691  (4.2s)
+INFO      [cnn-x0.25] epoch 17  train loss 0.1135  val R2 0.8638  (4.2s)
+INFO      [cnn-x0.25] epoch 18  train loss 0.1119  val R2 0.8706  (4.2s)
+INFO      [cnn-x0.25] epoch 19  train loss 0.1065  val R2 0.8711  (4.0s)
+INFO      [cnn-x0.25] epoch 20  train loss 0.1083  val R2 0.8743  (3.1s)
+INFO      [cnn-x0.25] epoch 21  train loss 0.1069  val R2 0.8710  (3.2s)
+INFO      [cnn-x0.25] epoch 22  train loss 0.1035  val R2 0.8732  (3.3s)
+INFO      [cnn-x0.25] epoch 23  train loss 0.1025  val R2 0.8729  (4.2s)
+INFO      [cnn-x0.25] epoch 24  train loss 0.1017  val R2 0.8722  (4.5s)
+INFO      [cnn-x0.25] epoch 25  train loss 0.1035  val R2 0.8758  (4.5s)
+INFO      [cnn-x0.25] epoch 26  train loss 0.1027  val R2 0.8724  (4.2s)
+INFO      [cnn-x0.25] epoch 27  train loss 0.1001  val R2 0.8767  (5.1s)
+INFO      [cnn-x0.25] epoch 28  train loss 0.0967  val R2 0.8777  (4.7s)
+INFO      [cnn-x0.25] epoch 29  train loss 0.0977  val R2 0.8742  (4.1s)
+INFO      [cnn-x0.25] epoch 30  train loss 0.0978  val R2 0.8791  (3.6s)
+INFO      [cnn-x0.25] epoch 31  train loss 0.0959  val R2 0.8810  (3.7s)
+INFO      [cnn-x0.25] epoch 32  train loss 0.0968  val R2 0.8747  (5.3s)
+INFO      [cnn-x0.25] epoch 33  train loss 0.0921  val R2 0.8868  (5.1s)
+INFO      [cnn-x0.25] epoch 34  train loss 0.0951  val R2 0.8781  (4.9s)
+INFO      [cnn-x0.25] epoch 35  train loss 0.0915  val R2 0.8861  (5.0s)
+INFO      [cnn-x0.25] epoch 36  train loss 0.0940  val R2 0.8853  (5.5s)
+INFO      [cnn-x0.25] epoch 37  train loss 0.0927  val R2 0.8801  (6.1s)
+INFO      [cnn-x0.25] epoch 38  train loss 0.0940  val R2 0.8835  (4.9s)
+INFO      [cnn-x0.25] epoch 39  train loss 0.0914  val R2 0.8832  (4.5s)
+INFO      [cnn-x0.25] epoch 40  train loss 0.0890  val R2 0.8829  (4.3s)
+INFO      [cnn-x0.25] epoch 41  train loss 0.0890  val R2 0.8800  (4.4s)
+INFO      [cnn-x0.25] epoch 42  train loss 0.0919  val R2 0.8847  (4.3s)
+INFO      [cnn-x0.25] epoch 43  train loss 0.0883  val R2 0.8860  (3.9s)
+INFO      [cnn-x0.25] early stop at epoch 43 (best val R2 0.8868)
+Traceback (most recent call last):
+  File "/content/snn_imu_emg/scripts/run_cached.py", line 36, in <module>
+    runpy.run_path(sys.argv[0], run_name="__main__")
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen runpy>", line 294, in run_path
+  File "<frozen runpy>", line 98, in _run_module_code
+  File "<frozen runpy>", line 88, in _run_code
+  File "scripts/04_train_cnn.py", line 162, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "scripts/04_train_cnn.py", line 122, in main
+    test_report, *_ = run_epoch(model, loaders["test"], None, torch.nn.MSELoss(),
+                      ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                torch.device(args.device), train=False)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/content/snn_imu_emg/src/sie/train/loops.py", line 66, in run_epoch
+    for batch in loader:
+                 ^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/torch/utils/data/dataloader.py", line 725, in __next__
+    data = self._next_data()
+  File "/usr/local/lib/python3.13/dist-packages/torch/utils/data/dataloader.py", line 785, in _next_data
+    data = self._dataset_fetcher.fetch(index)  # may raise StopIteration
+  File "/usr/local/lib/python3.13/dist-packages/torch/utils/data/_utils/fetch.py", line 54, in fetch
+    data = [self.dataset[idx] for idx in possibly_batched_index]
+            ~~~~~~~~~~~~^^^^^
+  File "/content/snn_imu_emg/scripts/run_cached.py", line 24, in getitem
+    return build(self, index)
+  File "/content/snn_imu_emg/src/sie/pipeline.py", line 206, in __getitem__
+    resampled = self.clock.resample_common_view(window.inputs, self.target_rate_hz)
+  File "/content/snn_imu_emg/src/sie/encoding/clock.py", line 235, in resample_common_view
+    out[modality] = resample_poly(
+                    ~~~~~~~~~~~~~^
+        x, up=ratio.numerator, down=ratio.denominator, axis=0
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/lib/python3.13/dist-packages/scipy/signal/_signaltools.py", line 4028, in resample_poly
+    h = firwin(2 * half_len + 1, f_c, window=window)
+  File "/usr/local/lib/python3.13/dist-packages/scipy/signal/_fir_filter_design.py", line 548, in firwin
+    for j in range(bands.shape[0]):
+             ~~~~~^^^^^^^^^^^^^^^^
+KeyboardInterrupt

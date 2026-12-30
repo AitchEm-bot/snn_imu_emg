@@ -1,0 +1,70 @@
+WARNING S5_A1_native.npz: array 'glove' contains 198 NON-FINITE value(s) -- downstream windows touching them will be dropped and counted; diagnose with scripts/12_diagnose_subject.py
+WARNING S5_A1: dropped 6 window(s) containing non-finite samples (pre-registered rule; counted, never imputed)
+INFO    windowed 52023 examples (200 ms / 20 ms stride): emg=222, acc=30, gyro=30, mag=15
+INFO    windowed 57900 examples (200 ms / 20 ms stride): emg=222, acc=30, gyro=30, mag=15
+INFO    windowed 13137 examples (200 ms / 20 ms stride): emg=222, acc=30, gyro=30, mag=15
+INFO    split: test = acquisition(s) [3], val = repetition(s) [9, 10] of the rest
+INFO           train 8000/89130, val 500/20793, test 13137/13137 (kept/available)
+INFO    delta calibrated: theta median 1.11 (min 0.9077, max 1.285)
+INFO      emg    16 ch ->   32 units (delta)
+INFO    rate calibrated: 48 channels x 4 fields = 192 units
+INFO      acc    48 ch ->  192 units (rate)
+INFO    rate calibrated: 48 channels x 4 fields = 192 units
+INFO      gyro   48 ch ->  192 units (rate)
+INFO      mag   max_rate_hz capped 148 -> 74 Hz (its own sample rate)
+INFO    rate calibrated: 48 channels x 4 fields = 192 units
+INFO      mag    48 ch ->  192 units (rate)
+INFO    tick grid:
+base 1111 Hz, dt 0.900 ms, 222 ticks
+modality   arrivals   duty
+emg             222   1.000
+acc              29   0.131
+gyro             29   0.131
+mag              14   0.063
+INFO    strict: test n=13137, calibration n=0
+INFO      cnn x0.25  mean +0.2363  median +0.3133
+INFO      cnn x0.5   mean +0.2117  median +0.3078
+INFO      cnn x1     mean +0.2761  median +0.2884
+WARNING S5_A1: dropped 6 window(s) containing non-finite samples (pre-registered rule; counted, never imputed)
+INFO    windowed 52023 examples (200 ms / 20 ms stride): emg=222, acc=30, gyro=30, mag=15
+INFO    windowed 57900 examples (200 ms / 20 ms stride): emg=222, acc=30, gyro=30, mag=15
+INFO    windowed 13137 examples (200 ms / 20 ms stride): emg=222, acc=30, gyro=30, mag=15
+INFO    split: test = acquisition(s) [3], val = repetition(s) [9, 10] of the rest
+INFO           train 8000/89130, val 500/20793, test 5717/5717 (kept/available)
+INFO    delta calibrated: theta median 1.11 (min 0.9077, max 1.285)
+INFO      emg    16 ch ->   32 units (delta)
+INFO    rate calibrated: 48 channels x 4 fields = 192 units
+INFO      acc    48 ch ->  192 units (rate)
+INFO    rate calibrated: 48 channels x 4 fields = 192 units
+INFO      gyro   48 ch ->  192 units (rate)
+INFO      mag   max_rate_hz capped 148 -> 74 Hz (its own sample rate)
+INFO    rate calibrated: 48 channels x 4 fields = 192 units
+INFO      mag    48 ch ->  192 units (rate)
+INFO    tick grid:
+base 1111 Hz, dt 0.900 ms, 222 ticks
+modality   arrivals   duty
+emg             222   1.000
+acc              29   0.131
+gyro             29   0.131
+mag              14   0.063
+INFO    calibrated: test n=5717, calibration n=7420
+INFO      cnn x0.25  mean +0.4091  median +0.5107
+INFO      cnn x0.5   mean +0.5881  median +0.6678
+INFO      cnn x1     mean +0.4944  median +0.5512
+
+==============================================================================
+TEST-TIME PROTOCOL COMPARISON -- same weights, same session, both scored
+==============================================================================
+       model       STRICT mean/median     CALIBRATED mean/median
+------------------------------------------------------------------------------
+   CNN x0.25      0.2363 /    0.3133        0.4091 /    0.5107
+    CNN x0.5      0.2117 /    0.3078        0.5881 /    0.6678
+      CNN x1      0.2761 /    0.2884        0.4944 /    0.5512
+------------------------------------------------------------------------------
+  strict     test n= 13137  calibration n=0
+  calibrated test n=  5717  calibration n=7420
+
+  Both are real results. The strict column is the device with no
+  calibration step; the calibrated column is the device with one.
+  Report both -- the gap is the cost of donning the band.
+==============================================================================
