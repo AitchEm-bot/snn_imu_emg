@@ -1,0 +1,137 @@
+{
+  "protocols": {
+    "strict": {
+      "split_protocol": {
+        "kind": "held-out acquisition (cross-session), no recalibration",
+        "test_acquisitions": [
+          3
+        ],
+        "val_repetitions": [
+          9,
+          10
+        ],
+        "calibration_repetitions": [],
+        "calibrate_targets": null,
+        "channels": null,
+        "n_windows_available": {
+          "train": 92853,
+          "val": 21856,
+          "test": 13145,
+          "calibration": 0
+        },
+        "n_windows_used": {
+          "train": 8000,
+          "val": 500,
+          "test": 13145,
+          "calibration": 0
+        },
+        "budgets": {
+          "train": 8000,
+          "val": 500,
+          "test": null
+        },
+        "subjects": [
+          4
+        ],
+        "normalisation": "pooled"
+      },
+      "cnn": {
+        "0.25": {
+          "mean_active": -0.9211853681064203,
+          "median_per_dof": -0.3125379868323601,
+          "n_undefined_dofs": 0,
+          "worst_dof": -4.957610600154511,
+          "n_dofs_above_half": 1,
+          "rmse_mean": 1.2903478336482004
+        },
+        "0.5": {
+          "mean_active": -0.2930485955839563,
+          "median_per_dof": -0.07856911691817137,
+          "n_undefined_dofs": 0,
+          "worst_dof": -1.8749297748480394,
+          "n_dofs_above_half": 2,
+          "rmse_mean": 1.1160103646679735
+        },
+        "1": {
+          "mean_active": -0.3763819862304971,
+          "median_per_dof": -0.27039406452657944,
+          "n_undefined_dofs": 0,
+          "worst_dof": -1.437847271192188,
+          "n_dofs_above_half": 0,
+          "rmse_mean": 1.173268936407717
+        }
+      },
+      "snn": null
+    },
+    "calibrated": {
+      "split_protocol": {
+        "kind": "held-out acquisition, recalibrated on a held-out slice of it",
+        "test_acquisitions": [
+          3
+        ],
+        "val_repetitions": [
+          9,
+          10
+        ],
+        "calibration_repetitions": [
+          1
+        ],
+        "calibrate_targets": false,
+        "channels": null,
+        "n_windows_available": {
+          "train": 92853,
+          "val": 21856,
+          "test": 5865,
+          "calibration": 7280
+        },
+        "n_windows_used": {
+          "train": 8000,
+          "val": 500,
+          "test": 5865,
+          "calibration": 7280
+        },
+        "budgets": {
+          "train": 8000,
+          "val": 500,
+          "test": null
+        },
+        "subjects": [
+          4
+        ],
+        "normalisation": "pooled"
+      },
+      "cnn": {
+        "0.25": {
+          "mean_active": 0.364076888064372,
+          "median_per_dof": 0.5039988476496227,
+          "n_undefined_dofs": 0,
+          "worst_dof": -0.6951636752835386,
+          "n_dofs_above_half": 9,
+          "rmse_mean": 0.8328881084450005
+        },
+        "0.5": {
+          "mean_active": 0.4220802434484802,
+          "median_per_dof": 0.5778866492381864,
+          "n_undefined_dofs": 0,
+          "worst_dof": -0.6043425790431016,
+          "n_dofs_above_half": 10,
+          "rmse_mean": 0.7856508253269064
+        },
+        "1": {
+          "mean_active": 0.28284574320169537,
+          "median_per_dof": 0.44763216619539686,
+          "n_undefined_dofs": 0,
+          "worst_dof": -0.9348296573891888,
+          "n_dofs_above_half": 7,
+          "rmse_mean": 0.8694022253286061
+        }
+      },
+      "snn": null
+    }
+  },
+  "max_windows": 8000,
+  "calibration_repetitions": [
+    1
+  ],
+  "calibrate_targets": false
+}

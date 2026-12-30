@@ -1,0 +1,121 @@
+{
+  "protocols": {
+    "strict": {
+      "split_protocol": {
+        "kind": "held-out acquisition (cross-session), no recalibration",
+        "test_acquisitions": [
+          3
+        ],
+        "val_repetitions": [
+          9,
+          10
+        ],
+        "calibration_repetitions": [],
+        "calibrate_targets": null,
+        "channels": null,
+        "n_windows_available": {
+          "train": 92268,
+          "val": 21994,
+          "test": 13034,
+          "calibration": 0
+        },
+        "n_windows_used": {
+          "train": 8000,
+          "val": 500,
+          "test": 13034,
+          "calibration": 0
+        },
+        "budgets": {
+          "train": 8000,
+          "val": 500,
+          "test": null
+        },
+        "subjects": [
+          10
+        ],
+        "normalisation": "pooled"
+      },
+      "cnn": {
+        "0.25": {
+          "mean_active": 0.6026494288888524,
+          "median_per_dof": 0.6868266980727761,
+          "n_undefined_dofs": 0,
+          "worst_dof": 0.06558623058452984,
+          "n_dofs_above_half": 14,
+          "rmse_mean": 0.5530253112024937
+        },
+        "0.5": {
+          "mean_active": 0.6035915711530566,
+          "median_per_dof": 0.7016861771235985,
+          "n_undefined_dofs": 0,
+          "worst_dof": 0.07111527117927685,
+          "n_dofs_above_half": 14,
+          "rmse_mean": 0.549253834775404
+        }
+      },
+      "snn": null
+    },
+    "calibrated": {
+      "split_protocol": {
+        "kind": "held-out acquisition, recalibrated on a held-out slice of it",
+        "test_acquisitions": [
+          3
+        ],
+        "val_repetitions": [
+          9,
+          10
+        ],
+        "calibration_repetitions": [
+          1
+        ],
+        "calibrate_targets": false,
+        "channels": null,
+        "n_windows_available": {
+          "train": 92268,
+          "val": 21994,
+          "test": 5686,
+          "calibration": 7348
+        },
+        "n_windows_used": {
+          "train": 8000,
+          "val": 500,
+          "test": 5686,
+          "calibration": 7348
+        },
+        "budgets": {
+          "train": 8000,
+          "val": 500,
+          "test": null
+        },
+        "subjects": [
+          10
+        ],
+        "normalisation": "pooled"
+      },
+      "cnn": {
+        "0.25": {
+          "mean_active": 0.4617248809000404,
+          "median_per_dof": 0.5721879614023846,
+          "n_undefined_dofs": 0,
+          "worst_dof": -0.7902124621444473,
+          "n_dofs_above_half": 9,
+          "rmse_mean": 0.6612272713038448
+        },
+        "0.5": {
+          "mean_active": 0.4663705535988446,
+          "median_per_dof": 0.5717330699569214,
+          "n_undefined_dofs": 0,
+          "worst_dof": -0.7507335782586679,
+          "n_dofs_above_half": 10,
+          "rmse_mean": 0.6575809782199747
+        }
+      },
+      "snn": null
+    }
+  },
+  "max_windows": 8000,
+  "calibration_repetitions": [
+    1
+  ],
+  "calibrate_targets": false
+}
