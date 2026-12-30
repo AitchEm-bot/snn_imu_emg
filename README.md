@@ -165,4 +165,4 @@ NinaPro DB8 is published by its maintainers at [ninapro.hevs.ch](https://ninapro
 
 Marwa Khot and Hani Moustafa, University of Wollongong in Dubai. A paper on this work is in preparation.
 
-@@LICENCE@@
+The code is released under the [MIT licence](LICENSE). It does not cover the NinaPro dataset, which has its own terms.
