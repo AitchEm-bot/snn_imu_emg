@@ -1,10 +1,13 @@
-"""Recomputes the paper's statistical tests and energy matching.
+"""Recomputes the paper's paired tests and its group-level energy matching.
 
     python paper/make_statistics.py              # print everything
     python paper/make_statistics.py --csv out.csv
 
 Reads the same two files as make_figures.py. Trains and scores nothing, and
 needs only the Python standard library.
+
+Not covered, because they need per-run files that are not in the repo: the
+participant-level energy matching below nominal width, and the firing rates.
 
 Tests are across the ten able-bodied participants, with and without S1 (the
 pilot participant). Each row is a mean paired difference in median R2, its 95%
@@ -75,7 +78,9 @@ def families():
             ("sEMG CNN x0.5 - SNN x0.25", ("Ec0.5", ca), ("s0.25", ca)),
             ("sEMG CNN x0.25 - SNN x0.25", ("Ec0.25", ca), ("s0.25", ca)),
             ("CNN x1.0 - SNN x1.0", ("c1", ca), ("s1.0", ca)),
-            ("sEMG CNN x0.5 - sEMG SNN x1.0", ("Ec0.5", ca), ("Es1.0", ca))]),
+            ("sEMG CNN x0.5 - sEMG SNN x1.0", ("Ec0.5", ca), ("Es1.0", ca)),
+            ("sEMG CNN x0.5 strict - CNN x1.0", ("Ec0.5", st), ("c1", ca)),
+            ("SNN on others' data - own data", ("transfer", "loso"), ("transfer", "own"))]),
     ]
 
 
@@ -124,6 +129,8 @@ def main():
     a = ap.parse_args()
     F = json.loads(a.summary.read_text(encoding="utf-8"))["factors"]
     scores = json.loads(a.data.read_text(encoding="utf-8"))["scores"]
+    for s, r in F["training_data"]["variants"]["io"]["per_subject"].items():
+        scores.update({f"transfer|{k}|{s}": r[k] for k in ("own", "loso")})
 
     rows, last = run_tests(scores), None
     for r in rows:
@@ -131,7 +138,7 @@ def main():
             last = (r["family"], r["cohort"])
             print(f"\n{r['family']} ({r['cohort']})" + ("" if r["q"] is not None else ", uncorrected"))
         q = "     --" if r["q"] is None else f"{r['q']:7.3f}"
-        print(f"  {r['comparison']:<30}{r['mean']:+.3f}  [{r['low']:+.3f}, {r['high']:+.3f}]  p={r['p']:.3f}  q={q}")
+        print(f"  {r['comparison']:<33}{r['mean']:+.3f}  [{r['low']:+.3f}, {r['high']:+.3f}]  p={r['p']:.3f}  q={q}")
 
     print("\nEstimated CNN energy divided by SNN energy, matched on group mean accuracy within 0.02")
     for m in match_energy(F, scores):

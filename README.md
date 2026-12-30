@@ -23,6 +23,8 @@ Accuracy is the median R² over the 18 joints, averaged over the ten able-bodied
 | SNN ×0.25 | all | 0.347 | 0.584 | 528 nJ |
 | SNN ×1.0 | all | 0.328 | 0.517 | 2,091 nJ |
 
+SNN energies here use the full price: every neuron update and the output layer are charged. `summary.json` stores a simpler price that gives about half as much (248 and 1,026 nJ for these two). The conversion is `full_nj` in [`paper/make_figures.py`](paper/make_figures.py).
+
 **The motion sensors did not clearly help.** After calibration, dropping them changed able-bodied accuracy by +0.02 to +0.08, and none of those differences was statistically clear. Without calibration they lowered the average score of every model. Both people with an amputation did better on sEMG alone in every model we tested both ways, but that is two people.
 
 ![Accuracy with and without calibration for all sensors and for sEMG alone, in able-bodied and amputee participants.](docs/images/fig2_calibration.png)
@@ -59,10 +61,10 @@ git clone https://github.com/AitchEm-bot/snn_imu_emg.git
 cd snn_imu_emg
 pip install matplotlib
 python paper/make_figures.py --out figures        # the paper's data figures, as PDFs
-python paper/make_statistics.py                   # every test, plus the energy matching
+python paper/make_statistics.py                   # the paired tests and group energy matching
 ```
 
-`make_statistics.py` prints the mean difference, 95% interval, p and q for each comparison, with and without participant 1, who was used in the pilot.
+`make_statistics.py` prints the mean difference, 95% interval, p and q for each comparison, with and without participant 1, who was used in the pilot. It does not cover the energy matching done person by person or the firing rates, which came from per-run files that are not in the repo.
 
 ### 2. Set up for training
 
@@ -146,7 +148,7 @@ docs/        design, plan, lab record and run guides
 
 | Document | What it covers |
 |---|---|
-| [`docs/VALIDATION.md`](docs/VALIDATION.md) | The analysis plan: hypotheses, rules, what would count as failure, and the verdicts. Rules were written down before the runs they cover; the last two parts (V7, V8) were added after earlier results were known. |
+| [`docs/VALIDATION.md`](docs/VALIDATION.md) | The analysis plan: hypotheses, rules, what would count as failure, and the verdicts. Rules were written down before the runs they cover; the last two parts (V7, V8) were added after earlier results were known. For its dated history, run `git log --follow docs/VALIDATION.md`. |
 | [`docs/RESULTS.md`](docs/RESULTS.md) | The full lab record, including results we later withdrew |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | How the networks, encoders and energy counting work, and why |
 | [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md) | One line per experiment |
