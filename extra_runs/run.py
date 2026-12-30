@@ -176,6 +176,24 @@ def run_jobs(jobs, a, label, snn_running):
     return failed
 
 
+def record_session(extra, device):
+    """Note which code and packages each session used, and warn if the code changed between sessions."""
+    import numpy
+    import scipy
+    git = lambda *x: subprocess.run(["git", *x], cwd=ROOT, capture_output=True, text=True).stdout.strip()  # noqa: E731
+    code = git("describe", "--always", "--tags") or "unknown"
+    if git("status", "--porcelain", "--", "extra_runs", "scripts", "src", "configs"):
+        code += " with local changes"
+    log = extra / "sessions.txt"
+    before = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+    if before and f"code {code}," not in before[-1]:
+        print(f"WARNING: the last session used other code ({before[-1]}). This one uses {code}. "
+              "Finished runs are kept, so note in the paper if the change affects training.", flush=True)
+    with log.open("a", encoding="utf-8") as fh:
+        fh.write(f"{time.strftime('%Y-%m-%d %H:%M', time.gmtime())} UTC, code {code}, torch {torch.__version__}, "
+                 f"numpy {numpy.__version__}, scipy {scipy.__version__}, {device}\n")
+
+
 def drop_damaged(extra):
     """A session that dies while a file is being written can leave half of it. Redo those runs."""
     for f in [*extra.glob("*/*.json"), *extra.glob("*/s*/*/*_training.json")]:
@@ -222,6 +240,8 @@ def main() -> int:
           f"{len(snn)} spiking network(s) in {len({x.tree for x, _, _ in snn})} arm(s)", flush=True)
     if a.dry_run:
         return 0
+    if not a.smoke:
+        record_session(a.extra, device)
 
     lane = None
     if snn or "error" in a.stages:

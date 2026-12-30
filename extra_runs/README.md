@@ -2,7 +2,7 @@
 
 Written 31 December 2026, before any of these runs were started, apart from the first session described below. This page says what is run, why, and how each result will be read. The code reads the list of runs from [`plan.py`](plan.py), so the two cannot drift apart (a test checks the totals).
 
-**To run it:** open [`notebooks/extra_runs_full.ipynb`](../notebooks/extra_runs_full.ipynb) in Google Colab, choose a GPU with High-RAM, and run the cells in order.
+**To run it:** open [`notebooks/extra_runs_full.ipynb`](../notebooks/extra_runs_full.ipynb) in Google Colab, choose a GPU with High-RAM, and run the cells in order. The notebook downloads a fixed version of the code (the tag `extra-runs-v1`), so every session uses the same one.
 
 ## Why one more round
 
@@ -71,7 +71,16 @@ In total 1,872 CNNs, 804 SNNs and 24 ridge fits, minus those already finished. T
 
 Dropout uses different random numbers, so a retrained network is not identical to its original twin, only equivalent. That is why the run starts with repeats, and the report opens with these limits: mean difference within 0.02 in R², and within 5% in energy.
 
-The all-sensor repeat (SNN ×0.25, all twelve participants, three seeds) was already done once on an RTX 4060 on 31 December, only to check the code. Against the study's own runs, able-bodied means differed by -0.0075 in calibrated R² (0.576 against 0.584) and by -0.9% in energy. The strict score differed by -0.022, but it moves by about 0.08 between seeds of the same network, so it is shown for information and not used as a check.
+Both SNN repeats were already done once on an RTX 4060 on 31 December, only to check the code (all twelve participants, three seeds each). Differences are new minus original, able-bodied means:
+
+| Repeat | Calibrated R² [95% interval] | Strict R² [95% interval] | Energy |
+|---|---|---|---|
+| SNN ×1.0, sEMG | +0.002 [-0.019, +0.024] | -0.003 [-0.010, +0.004] | -1.0% |
+| SNN ×0.25, all sensors | -0.008 [-0.033, +0.018] | -0.022 [-0.091, +0.048] | -0.9% |
+
+One value is outside the 0.02 limit: the strict score with all sensors. That score moves by about 0.08 between seeds of the same network, so 0.02 was too tight a limit for it. **We changed that rule after seeing the result:** the report now shows this one value for information instead of as a check. All other limits are as first written. Training did not stop earlier than in the original sEMG runs, and the training-loss curves match.
+
+**Package versions.** The original runs used torch 2.13.0 for CPU, numpy 2.4.6 and scipy 1.17.1. This notebook keeps Colab's own versions, because they fit its GPU. `results/uni/extra/sessions.txt` records the versions and the code used in every session. Scoring the original networks again at the end shows whether the versions matter.
 
 **If a check fails,** do not mix the new SNN results with the old ones. Compare new with new only (the 60- and 150-epoch tables are complete on sEMG without the old runs), say so in the paper, and train the two most important widths with the original code: `SIE_SNN_WIDTHS="0.25 0.125" bash scripts/run_colab_extra.sh --stage r2` from the first notebook.
 
