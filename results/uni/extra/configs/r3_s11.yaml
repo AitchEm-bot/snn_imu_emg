@@ -1,0 +1,200 @@
+source:
+  base_url: https://ninapro.hevs.ch/files/DB8
+  filename_template: S{subject}_E1_A{acquisition}.mat
+  approx_bytes_per_file: 1000769862
+scope:
+  subjects:
+  - 1
+  acquisitions:
+  - 1
+  - 2
+  - 3
+  test_acquisition: 3
+download:
+  dest: data/raw
+  resume: true
+  chunk_bytes: 8388608
+  verify_size: true
+  evict_raw_after_decimate: true
+decimate:
+  shipped_rate_hz: 2000
+  method: polyphase
+  dtype: float32
+  dest: data/interim
+modalities:
+  emg:
+    columns: 16
+    native_rate_hz: 1111
+    role: input
+    encoder: delta
+    channels:
+    - 0
+    - 1
+    - 2
+    - 3
+    - 4
+    - 5
+    - 6
+    - 7
+    - 8
+    - 9
+    - 10
+    - 11
+    - 12
+  acc:
+    columns: 48
+    native_rate_hz: 148
+    role: input
+    encoder: rate
+    channels:
+    - 0
+    - 1
+    - 2
+    - 3
+    - 4
+    - 5
+    - 6
+    - 7
+    - 8
+    - 9
+    - 10
+    - 11
+    - 12
+    - 13
+    - 14
+    - 15
+    - 16
+    - 17
+    - 18
+    - 19
+    - 20
+    - 21
+    - 22
+    - 23
+    - 24
+    - 25
+    - 26
+    - 27
+    - 28
+    - 29
+    - 30
+    - 31
+    - 32
+    - 33
+    - 34
+    - 35
+    - 36
+    - 37
+    - 38
+  gyro:
+    columns: 48
+    native_rate_hz: 148
+    role: input
+    encoder: rate
+    channels:
+    - 0
+    - 1
+    - 2
+    - 3
+    - 4
+    - 5
+    - 6
+    - 7
+    - 8
+    - 9
+    - 10
+    - 11
+    - 12
+    - 13
+    - 14
+    - 15
+    - 16
+    - 17
+    - 18
+    - 19
+    - 20
+    - 21
+    - 22
+    - 23
+    - 24
+    - 25
+    - 26
+    - 27
+    - 28
+    - 29
+    - 30
+    - 31
+    - 32
+    - 33
+    - 34
+    - 35
+    - 36
+    - 37
+    - 38
+  mag:
+    columns: 48
+    native_rate_hz: 74
+    role: input
+    encoder: rate
+    channels:
+    - 0
+    - 1
+    - 2
+    - 3
+    - 4
+    - 5
+    - 6
+    - 7
+    - 8
+    - 9
+    - 10
+    - 11
+    - 12
+    - 13
+    - 14
+    - 15
+    - 16
+    - 17
+    - 18
+    - 19
+    - 20
+    - 21
+    - 22
+    - 23
+    - 24
+    - 25
+    - 26
+    - 27
+    - 28
+    - 29
+    - 30
+    - 31
+    - 32
+    - 33
+    - 34
+    - 35
+    - 36
+    - 37
+    - 38
+  glove:
+    columns: 18
+    native_rate_hz: 100
+    role: target
+    encoder: null
+labels:
+  use: restimulus
+  n_classes: 10
+  repetition_field: rerepetition
+windows:
+  length_ms: 200
+  stride_ms: 20
+  target_alignment: right_edge
+  drop_incomplete: true
+normalisation:
+  method: zscore
+  per_subject: false
+splits:
+  val_repetitions:
+  - 9
+  - 10
+  calibration_repetitions: []

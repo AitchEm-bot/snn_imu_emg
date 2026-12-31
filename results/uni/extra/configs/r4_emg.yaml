@@ -1,0 +1,67 @@
+source:
+  base_url: https://ninapro.hevs.ch/files/DB8
+  filename_template: S{subject}_E1_A{acquisition}.mat
+  approx_bytes_per_file: 1000769862
+scope:
+  subjects:
+  - 1
+  acquisitions:
+  - 1
+  - 2
+  - 3
+  test_acquisition: 3
+download:
+  dest: data/raw
+  resume: true
+  chunk_bytes: 8388608
+  verify_size: true
+  evict_raw_after_decimate: true
+decimate:
+  shipped_rate_hz: 2000
+  method: polyphase
+  dtype: float32
+  dest: data/interim
+modalities:
+  emg:
+    columns: 16
+    native_rate_hz: 1111
+    role: input
+    encoder: delta
+  acc:
+    columns: 48
+    native_rate_hz: 148
+    role: unused
+    encoder: rate
+  gyro:
+    columns: 48
+    native_rate_hz: 148
+    role: unused
+    encoder: rate
+  mag:
+    columns: 48
+    native_rate_hz: 74
+    role: unused
+    encoder: rate
+  glove:
+    columns: 18
+    native_rate_hz: 100
+    role: target
+    encoder: null
+labels:
+  use: restimulus
+  n_classes: 10
+  repetition_field: rerepetition
+windows:
+  length_ms: 200
+  stride_ms: 20
+  target_alignment: right_edge
+  drop_incomplete: true
+normalisation:
+  method: zscore
+  per_subject: false
+  calibrate_targets: false
+splits:
+  val_repetitions:
+  - 9
+  - 10
+  calibration_repetitions: []

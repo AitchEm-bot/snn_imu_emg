@@ -22,6 +22,18 @@
 
 The paper's figures and statistics come from [`paper/make_figures.py`](../paper/make_figures.py) and [`paper/make_statistics.py`](../paper/make_statistics.py).
 
+## Used for the extra runs
+
+These serve the [last round of runs](../extra_runs/README.md).
+
+| Script | What it does |
+|---|---|
+| `run_extra_full.sh` | Everything in `extra_runs/plan.py`, then the report. Called by `notebooks/extra_runs_full.ipynb`. |
+| `run_extra.sh`, `run_cached.py` | The first version of these runs, from `notebooks/colab_extra_runs_fixed.ipynb` |
+| `14_error_degrees.py` | Scores saved networks in glove units |
+| `15_extra_report.py` | The first version's results table |
+| `11_ridge_baseline.py` | Ridge regression, now for every participant |
+
 ## Early single-person tests
 
 These produced the files in `results/probe/` and `results/ablation/`. They were run on participant 1 while the method was being worked out, and the final results do not use them.

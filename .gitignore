@@ -45,6 +45,10 @@ results/probe/*/models/
 results/uni/*/models/
 results/uni/*/*/models/
 results/uni/_queues/
+results/uni/extra/**/*.pt
+results/uni/extra/**/*.ckpt
+results/uni/extra/_queues/
+results/uni/extra_smoke/
 results/uni/c1/*.pt
 results/uni/c1/*.ckpt
 

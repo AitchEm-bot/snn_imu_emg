@@ -9,66 +9,73 @@ Twelve people took part in the recordings: ten able-bodied and two with a forear
 
 ![The two networks. The SNN encodes each sensor at its own sampling rate in four spiking branches that meet in a fusion layer. The CNN upsamples all sensors to 1111 Hz and uses four convolution blocks.](docs/images/fig1_networks.png)
 
-*The two networks at nominal size. Both were trained at seven widths, from ×0.06 to ×1.0.*
+*The two networks at nominal size. Both were trained at seven widths, from ×0.06 to ×1.0, and the CNN also at ×0.03.*
 
 ## What we found
 
-Accuracy is the median R² over the 18 joints, averaged over the ten able-bodied people. "Calibrated" means the input statistics were updated on the first repetition of the test block (about two and a half minutes, no joint angles needed).
+Accuracy is the median R² over the 18 joints, averaged over the ten able-bodied people. "Calibrated" means the input statistics were updated on the first repetition of the test block (about two and a half minutes, no joint angles needed). Both networks trained for up to 60 epochs.
 
 | Model | Sensors | Without calibration | Calibrated | Estimated energy per prediction |
 |---|---|---|---|---|
-| CNN ×0.5 | sEMG only | 0.619 | **0.631** | 9,231 nJ |
-| CNN ×1.0 | all | 0.251 | 0.596 | 57,818 nJ |
-| CNN ×0.25 | sEMG only | 0.571 | 0.592 | 2,637 nJ |
+| CNN ×0.5 | sEMG + gyroscope | 0.644 | **0.706** | 13,153 nJ |
+| CNN ×0.25 | sEMG only | 0.638 | 0.656 | 2,637 nJ |
+| CNN ×1.0 | all | 0.254 | 0.605 | 57,818 nJ |
 | SNN ×0.25 | all | 0.347 | 0.584 | 528 nJ |
+| SNN ×0.25 | sEMG only | 0.565 | 0.552 | 385 nJ |
 | SNN ×1.0 | all | 0.328 | 0.517 | 2,091 nJ |
 
-SNN energies here use the full price: every neuron update and the output layer are charged. `summary.json` stores a simpler price that gives about half as much (248 and 1,026 nJ for these two). The conversion is `full_nj` in [`paper/make_figures.py`](paper/make_figures.py).
+**On sEMG alone, the CNN is more accurate.** With each network at its best width, the CNN led by 0.10 (95% interval 0.04 to 0.16, p = 0.004). Training for up to 150 epochs did not close the gap. With all sensors, the answer depends on training length: no clear difference at 60 epochs, and the CNN ahead by 0.06 at 150.
 
-**The motion sensors did not clearly help.** After calibration, dropping them changed able-bodied accuracy by +0.02 to +0.08, and none of those differences was statistically clear. Without calibration they lowered the average score of every model. Both people with an amputation did better on sEMG alone in every model we tested both ways, but that is two people.
+**The SNN's energy saving is mostly about the CNN's sensors.** When both networks use all sensors, SNNs up to ×0.25 need an estimated 15 to 31 times less energy than CNNs of similar accuracy. When both use sEMG alone, that falls to 1.5 to 2.7 times, and larger SNNs save nothing. No SNN came within 0.02 of the best CNN.
 
-![Accuracy with and without calibration for all sensors and for sEMG alone, in able-bodied and amputee participants.](docs/images/fig2_calibration.png)
+![Accuracy against estimated energy for the SNN and the CNN at every width, with sEMG only and with all sensors.](docs/images/fig3_frontier.png)
 
-*Open markers: no calibration. Filled markers: calibrated. With all sensors, accuracy depends heavily on calibration. With sEMG alone it hardly moves.*
+*Each point is one network width, calibrated. Lines run from the smallest network to the largest.*
 
-![Change in accuracy when sensors are removed, for each person.](docs/images/fig3_sensors.png)
+**The motion sensors did not clearly help as a set, and they are not all alike.** After calibration, adding all of them made no clear difference. Without calibration, they lowered the average score of every model. One at a time, the magnetometer lowered the CNN's accuracy. The gyroscope raised it at one of the two widths we tried.
 
-*What happens when sensors are removed. Right of zero means the smaller sensor set did better. Yellow markers are the two people with an amputation.*
+![Accuracy of the CNN with each sensor set, with and without calibration, in able-bodied and amputee participants.](docs/images/fig2_sensors.png)
 
-**The SNN works best well below its nominal size.** At a quarter of the width it averaged 0.012 below the best all-sensor CNN and 0.047 below the best sEMG-only CNN. Neither gap was clear, which is not the same as showing they are equal.
+*CNN ×0.5. Open markers: no calibration. Filled markers: calibrated.*
 
-**The energy saving depends on what you compare with.** The six smaller SNNs used an estimated 8.3 to 76 times less energy than all-sensor CNNs of similar accuracy, but at most 9.5 times less than CNNs using sEMG alone. The full-size SNN needed more energy than its matched sEMG-only CNN.
+**Both people with an amputation did better on sEMG alone** in 28 of the 29 models we compared. That is still only two people.
 
-![Accuracy against estimated energy for the SNN and the CNN at every width.](docs/images/fig4_frontier.png)
+![Accuracy with and without calibration at every network width.](docs/images/figS1_calibration.png)
 
-*Each point is one network width. Lines run from the smallest network to the largest.*
+*With all sensors, accuracy depends heavily on calibration. With sEMG alone it hardly moves.*
+
+Every score and test is in [`results/uni/extra/report/`](results/uni/extra/report/report.md).
 
 ### Read these numbers with care
 
-- Energy is estimated from operation counts and published 45 nm costs. Nothing was measured on hardware, and memory access is not counted. Counting it would shrink the SNN's advantage.
-- The CNN may be under-trained: it had 12 epochs, the SNN up to 60.
-- The smaller SNNs were never run on sEMG alone, where the CNN did best.
+- Energy is estimated from operation counts and published 45 nm costs. Nothing was measured on hardware, and memory access is not counted. Counting it could remove a saving of 1.5 to 2.7 times.
+- The work was done in two rounds. In the first, the CNN had only 12 epochs and small SNNs were never run on sEMG alone, which made the SNN look better than it is. The second round fixed both, and the numbers above come from it, except the 60-epoch SNNs with all sensors, which are from the first. Its [plan](extra_runs/README.md) was written with the first round's results known.
+- Single motion sensors were tested only with the CNN, at two widths, and not with 150 epochs. Treat the gyroscope result as provisional.
 - The resampling filters look ahead, so this is offline decoding, not a real-time controller.
 
 ## Reproduce it
 
 ### 1. The figures and statistics, in about a minute
 
-No dataset, GPU or training needed. These read the saved results in [`results/uni/summary.json`](results/uni/summary.json) and [`paper/figure_data.json`](paper/figure_data.json).
+No dataset, GPU or training needed. These read the saved results in [`results/uni/`](results/README.md) and [`paper/`](paper).
 
 ```bash
 git clone https://github.com/AitchEm-bot/snn_imu_emg.git
 cd snn_imu_emg
 pip install matplotlib
-python paper/make_figures.py --out figures        # the paper's data figures, as PDFs
-python paper/make_statistics.py                   # the paired tests and group energy matching
+python paper/make_extra_figures.py --out figures  # the figures above, as PDFs
+python paper/make_extra_statistics.py             # comparisons added after the plan
 ```
 
-`make_statistics.py` prints the mean difference, 95% interval, p and q for each comparison, with and without participant 1, who was used in the pilot. It does not cover the energy matching done person by person or the firing rates, which came from per-run files that are not in the repo.
+The planned tests of the second round are in [`tests.csv`](results/uni/extra/report/tests.csv), and the energy comparison is in [`matching.csv`](results/uni/extra/report/matching.csv). `extra_runs/report.py` makes both from the per-run files, which are not in the repo.
+
+For the first round, use `paper/make_figures.py` and `paper/make_statistics.py` in the same way.
 
 ### 2. Set up for training
 
-Use Python 3.11. These are the versions the results were produced with.
+Steps 2 to 4 are for the first round. The second round ran on a Colab GPU: open [`notebooks/extra_runs_full.ipynb`](notebooks/extra_runs_full.ipynb) and follow [`extra_runs/README.md`](extra_runs/README.md).
+
+Use Python 3.11. These are the versions the first round was produced with.
 
 ```bash
 python -m venv .venv
@@ -78,7 +85,7 @@ pip install numpy==2.4.6 scipy==1.17.1 -r requirements.txt
 python -m pytest tests -q
 ```
 
-The CPU build is deliberate. The SNN steps through 222 small time steps per window, and we measured it slower on an RTX 4060 (34 windows/s) than on one CPU thread (56 windows/s). More cores help because runs go side by side.
+The CPU build is deliberate. The SNN steps through 222 small time steps per window, and we measured it slower on an RTX 4060 (34 windows/s) than on one CPU thread (56 windows/s). More cores help because runs go side by side. The second round does use a GPU, by training many SNNs at once.
 
 The run scripts are Bash. On Windows, use Git Bash.
 
@@ -95,9 +102,9 @@ bash scripts/run_uni.sh --stage energy
 python scripts/10_aggregate_subjects.py --results results/uni --out results/uni/summary_rerun.json
 ```
 
-Compare with the saved scores for participant 2: 0.665 for SNN ×1.0 and 0.668 for CNN ×0.5, both calibrated with all sensors. Expect small differences on other hardware or library versions.
+Compare with the saved first-round scores for participant 2: 0.665 for SNN ×1.0 and 0.668 for CNN ×0.5 (12 epochs), both calibrated with all sensors. Expect small differences on other hardware or library versions.
 
-### 4. Everything
+### 4. The whole first round
 
 ```bash
 bash scripts/run_uni.sh                           # all stages, resumable
@@ -134,17 +141,20 @@ The repo holds the combined results, not the trained weights, the per-run files 
 ## What is where
 
 ```
+extra_runs/  the second round of runs: plan and code
 configs/     settings for data, encoders, both networks and energy costs
 src/sie/     the library: data, encoding, models, training, metrics
 scripts/     numbered steps 00 to 13, and the shell scripts that chain them
 tests/       checks on splits, encoders, energy counting and the scripts
-results/     saved results (uni/summary.json is the final one)
+results/     saved results (uni/extra/report is the second round, uni/summary.json the first)
 paper/       figure and statistics scripts, with their data
-notebooks/   the Colab runner
+notebooks/   the Colab notebooks (extra_runs_full.ipynb is the current one)
 docs/        design, plan, lab record and run guides
 ```
 
-[`scripts/README.md`](scripts/README.md) says what each script does, and [`results/README.md`](results/README.md) says which result files are final and which are early single-person tests.
+Working on this repo with an AI assistant? Point it at [`AGENTS.md`](AGENTS.md).
+
+[`scripts/README.md`](scripts/README.md) says what each script does, and [`results/README.md`](results/README.md) says which result files are current and which are early single-person tests.
 
 | Document | What it covers |
 |---|---|
@@ -155,7 +165,7 @@ docs/        design, plan, lab record and run guides
 | [`docs/ANOMALIES.md`](docs/ANOMALIES.md) | Problems found during the runs, such as the missing value in participant 5's file |
 | [`docs/archive/`](docs/archive) | Older notes kept for the record |
 
-The documents in `docs/` are dated working notes. Some quote larger energy savings, such as 6.51× or 56 to 164×. Those use a simpler energy price that favours the SNN and compare only with all-sensor CNNs. Where they differ from this page, use this page.
+The documents in `docs/` are dated working notes. Some quote larger energy savings, such as 6.51× or 56 to 164×. Those use a simpler energy price that favours the SNN and compare only with all-sensor CNNs trained for 12 epochs. Where they differ from this page, use this page.
 
 ## Data
 

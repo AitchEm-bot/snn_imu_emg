@@ -1,0 +1,97 @@
+INFO    windowed 56940 examples (200 ms / 20 ms stride): emg=222
+INFO    windowed 57979 examples (200 ms / 20 ms stride): emg=222
+INFO    windowed 13138 examples (200 ms / 20 ms stride): emg=222
+INFO    split: test = acquisition(s) [3], val = repetition(s) [9, 10] of the rest
+INFO           train 8000/92722, val 500/22197, test 13138/13138 (kept/available)
+INFO    delta calibrated: theta median 1.042 (min 0.5349, max 1.225)
+INFO      emg    16 ch ->   32 units (delta)
+INFO    tick grid:
+base 1111 Hz, dt 0.900 ms, 222 ticks
+modality   arrivals   duty
+emg             222   1.000
+INFO    common-rate view: 16 channels x 222 samples @ 1111 Hz
+INFO      (mag contributes ~14 interpolated samples per measured one)
+INFO    width x0.25: 20658 parameters
+INFO      [cnn-x0.25] epoch  0  train loss 0.7748  val R2 0.3896  (2.2s)
+INFO      [cnn-x0.25] epoch  1  train loss 0.5537  val R2 0.5200  (2.1s)
+INFO      [cnn-x0.25] epoch  2  train loss 0.4458  val R2 0.5861  (2.1s)
+INFO      [cnn-x0.25] epoch  3  train loss 0.3899  val R2 0.6434  (2.6s)
+INFO      [cnn-x0.25] epoch  4  train loss 0.3600  val R2 0.6536  (2.6s)
+INFO      [cnn-x0.25] epoch  5  train loss 0.3321  val R2 0.6909  (2.7s)
+INFO      [cnn-x0.25] epoch  6  train loss 0.3260  val R2 0.7077  (2.8s)
+INFO      [cnn-x0.25] epoch  7  train loss 0.3116  val R2 0.7144  (2.8s)
+INFO      [cnn-x0.25] epoch  8  train loss 0.3032  val R2 0.7185  (2.6s)
+INFO      [cnn-x0.25] epoch  9  train loss 0.3019  val R2 0.7147  (2.7s)
+INFO      [cnn-x0.25] epoch 10  train loss 0.2989  val R2 0.7231  (2.6s)
+INFO      [cnn-x0.25] epoch 11  train loss 0.2854  val R2 0.7258  (2.7s)
+INFO      [cnn-x0.25] epoch 12  train loss 0.2806  val R2 0.7345  (2.7s)
+INFO      [cnn-x0.25] epoch 13  train loss 0.2778  val R2 0.7255  (2.3s)
+INFO      [cnn-x0.25] epoch 14  train loss 0.2767  val R2 0.7354  (1.8s)
+INFO      [cnn-x0.25] epoch 15  train loss 0.2778  val R2 0.7370  (1.9s)
+INFO      [cnn-x0.25] epoch 16  train loss 0.2709  val R2 0.7467  (1.8s)
+INFO      [cnn-x0.25] epoch 17  train loss 0.2667  val R2 0.7474  (1.9s)
+INFO      [cnn-x0.25] epoch 18  train loss 0.2600  val R2 0.7515  (1.9s)
+INFO      [cnn-x0.25] epoch 19  train loss 0.2602  val R2 0.7537  (2.9s)
+INFO      [cnn-x0.25] epoch 20  train loss 0.2566  val R2 0.7399  (2.6s)
+INFO      [cnn-x0.25] epoch 21  train loss 0.2607  val R2 0.7502  (2.6s)
+INFO      [cnn-x0.25] epoch 22  train loss 0.2531  val R2 0.7493  (2.9s)
+INFO      [cnn-x0.25] epoch 23  train loss 0.2525  val R2 0.7512  (2.9s)
+INFO      [cnn-x0.25] epoch 24  train loss 0.2521  val R2 0.7496  (2.9s)
+INFO      [cnn-x0.25] epoch 25  train loss 0.2494  val R2 0.7538  (2.9s)
+INFO      [cnn-x0.25] epoch 26  train loss 0.2456  val R2 0.7487  (2.6s)
+INFO      [cnn-x0.25] epoch 27  train loss 0.2489  val R2 0.7602  (3.0s)
+INFO      [cnn-x0.25] epoch 28  train loss 0.2458  val R2 0.7555  (2.9s)
+INFO      [cnn-x0.25] epoch 29  train loss 0.2415  val R2 0.7531  (2.5s)
+INFO      [cnn-x0.25] epoch 30  train loss 0.2424  val R2 0.7606  (2.1s)
+INFO      [cnn-x0.25] epoch 31  train loss 0.2377  val R2 0.7623  (2.0s)
+INFO      [cnn-x0.25] epoch 32  train loss 0.2431  val R2 0.7580  (1.9s)
+INFO      [cnn-x0.25] epoch 33  train loss 0.2388  val R2 0.7626  (1.9s)
+INFO      [cnn-x0.25] epoch 34  train loss 0.2404  val R2 0.7612  (2.4s)
+INFO      [cnn-x0.25] epoch 35  train loss 0.2359  val R2 0.7606  (2.7s)
+Traceback (most recent call last):
+  File "/content/snn_imu_emg/scripts/run_cached.py", line 36, in <module>
+    runpy.run_path(sys.argv[0], run_name="__main__")
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen runpy>", line 294, in run_path
+  File "<frozen runpy>", line 98, in _run_module_code
+  File "<frozen runpy>", line 88, in _run_code
+  File "scripts/04_train_cnn.py", line 162, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "scripts/04_train_cnn.py", line 119, in main
+    model, history = fit(model, loaders["train"], loaders["val"], cnn_cfg,
+                     ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                         device=args.device, is_snn=False, tag=f"cnn-x{width:g}",
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                         checkpoint_path=ckpt_path, resume=not args.no_resume)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/content/snn_imu_emg/src/sie/train/loops.py", line 186, in fit
+    train_report, *_ = run_epoch(
+                       ~~~~~~~~~^
+        model, train_loader, optimiser, criterion, device, train=True,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        rate_penalty=float(train_cfg.get("spike_rate_penalty", 0.0)),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        target_rate=float(train_cfg.get("target_spike_rate", 0.05)))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/content/snn_imu_emg/src/sie/train/loops.py", line 76, in run_epoch
+    else model(inputs)
+         ~~~~~^^^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/torch/nn/modules/module.py", line 1778, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/torch/nn/modules/module.py", line 1789, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/content/snn_imu_emg/src/sie/models/cnn_baseline.py", line 61, in forward
+    return self.head(self.pool(self.features(x)).squeeze(-1))
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/torch/nn/modules/module.py", line 1778, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/torch/nn/modules/module.py", line 1789, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/usr/local/lib/python3.13/dist-packages/torch/nn/modules/linear.py", line 134, in forward
+    return F.linear(input, self.weight, self.bias)
+           ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+KeyboardInterrupt

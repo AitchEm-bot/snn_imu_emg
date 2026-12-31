@@ -1,0 +1,32 @@
+Traceback (most recent call last):
+  File "/content/snn_imu_emg/scripts/09_protocol_comparison.py", line 203, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/content/snn_imu_emg/scripts/09_protocol_comparison.py", line 105, in main
+    recs = pipeline.load_recordings(args.cache_dir, data_cfg["scope"]["subjects"],
+                                    data_cfg["scope"]["acquisitions"])
+  File "/content/snn_imu_emg/src/sie/pipeline.py", line 45, in load_recordings
+    recordings.append(cache.load(path))
+                      ~~~~~~~~~~^^^^^^
+  File "/content/snn_imu_emg/src/sie/data/cache.py", line 63, in load
+    arrays = {k[len("array__"):]: data[k] for k in data.files if k.startswith("array__")}
+                                  ~~~~^^^
+  File "/usr/local/lib/python3.13/dist-packages/numpy/lib/_npyio_impl.py", line 257, in __getitem__
+    return format.read_array(
+           ~~~~~~~~~~~~~~~~~^
+        bytes,
+        ^^^^^^
+    ...<2 lines>...
+        max_header_size=self.max_header_size
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/lib/python3.13/dist-packages/numpy/lib/_format_impl.py", line 869, in read_array
+    data = _read_bytes(fp, read_size, "array data")
+  File "/usr/local/lib/python3.13/dist-packages/numpy/lib/_format_impl.py", line 1013, in _read_bytes
+    r = fp.read(size - len(data))
+  File "/usr/lib/python3.13/zipfile/__init__.py", line 1045, in read
+    data = self._read1(n)
+  File "/usr/lib/python3.13/zipfile/__init__.py", line 1128, in _read1
+    data = self._decompressor.decompress(data, n)
+KeyboardInterrupt

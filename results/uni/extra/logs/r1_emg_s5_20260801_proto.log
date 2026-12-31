@@ -1,0 +1,47 @@
+WARNING S5_A1_native.npz: array 'glove' contains 198 NON-FINITE value(s) -- downstream windows touching them will be dropped and counted; diagnose with scripts/12_diagnose_subject.py
+WARNING S5_A1: dropped 6 window(s) containing non-finite samples (pre-registered rule; counted, never imputed)
+INFO    windowed 52023 examples (200 ms / 20 ms stride): emg=222
+INFO    windowed 57900 examples (200 ms / 20 ms stride): emg=222
+INFO    windowed 13137 examples (200 ms / 20 ms stride): emg=222
+INFO    split: test = acquisition(s) [3], val = repetition(s) [9, 10] of the rest
+INFO           train 8000/89130, val 500/20793, test 13137/13137 (kept/available)
+INFO    delta calibrated: theta median 1.11 (min 0.9077, max 1.285)
+INFO      emg    16 ch ->   32 units (delta)
+INFO    tick grid:
+base 1111 Hz, dt 0.900 ms, 222 ticks
+modality   arrivals   duty
+emg             222   1.000
+INFO    strict: test n=13137, calibration n=0
+INFO      cnn x0.25  mean +0.3739  median +0.3936
+INFO      cnn x0.5   mean +0.3730  median +0.4114
+WARNING S5_A1: dropped 6 window(s) containing non-finite samples (pre-registered rule; counted, never imputed)
+INFO    windowed 52023 examples (200 ms / 20 ms stride): emg=222
+INFO    windowed 57900 examples (200 ms / 20 ms stride): emg=222
+INFO    windowed 13137 examples (200 ms / 20 ms stride): emg=222
+INFO    split: test = acquisition(s) [3], val = repetition(s) [9, 10] of the rest
+INFO           train 8000/89130, val 500/20793, test 5717/5717 (kept/available)
+INFO    delta calibrated: theta median 1.11 (min 0.9077, max 1.285)
+INFO      emg    16 ch ->   32 units (delta)
+INFO    tick grid:
+base 1111 Hz, dt 0.900 ms, 222 ticks
+modality   arrivals   duty
+emg             222   1.000
+INFO    calibrated: test n=5717, calibration n=7420
+INFO      cnn x0.25  mean +0.4499  median +0.6293
+INFO      cnn x0.5   mean +0.4648  median +0.6419
+
+==============================================================================
+TEST-TIME PROTOCOL COMPARISON -- same weights, same session, both scored
+==============================================================================
+       model       STRICT mean/median     CALIBRATED mean/median
+------------------------------------------------------------------------------
+   CNN x0.25      0.3739 /    0.3936        0.4499 /    0.6293
+    CNN x0.5      0.3730 /    0.4114        0.4648 /    0.6419
+------------------------------------------------------------------------------
+  strict     test n= 13137  calibration n=0
+  calibrated test n=  5717  calibration n=7420
+
+  Both are real results. The strict column is the device with no
+  calibration step; the calibrated column is the device with one.
+  Report both -- the gap is the cost of donning the band.
+==============================================================================

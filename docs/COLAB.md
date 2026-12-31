@@ -4,6 +4,10 @@
 > 2026. All stages have since finished. To repeat the study, start with the
 > [README](../README.md) and use this for the Colab steps. "Tell Hani" meant the
 > repo owner; open a GitHub issue instead.
+>
+> **For the extra runs (from 31 December 2026)** use
+> [`notebooks/extra_runs_full.ipynb`](../notebooks/extra_runs_full.ipynb) instead. It
+> needs a GPU, so the CPU advice below does not apply to it.
 
 Written for the researcher running this **without owning the code**. Everything
 you need is in this file or one click away from it. The university machine fell

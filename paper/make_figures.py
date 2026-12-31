@@ -1,7 +1,7 @@
 """Draws the paper's figures, as vector PDFs or as PNGs.
 
     python paper/make_figures.py --out <folder>
-    python paper/make_figures.py --out docs/images --format png    # README copies
+    python paper/make_figures.py --out <folder> --format png
 
 Reads results/uni/summary.json (group results and energies) and
 paper/figure_data.json (participant-level scores and CNN validation curves,

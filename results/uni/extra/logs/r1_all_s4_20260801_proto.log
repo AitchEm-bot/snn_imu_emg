@@ -1,0 +1,67 @@
+INFO    windowed 56754 examples (200 ms / 20 ms stride): emg=222, acc=30, gyro=30, mag=15
+INFO    windowed 57955 examples (200 ms / 20 ms stride): emg=222, acc=30, gyro=30, mag=15
+INFO    windowed 13145 examples (200 ms / 20 ms stride): emg=222, acc=30, gyro=30, mag=15
+INFO    split: test = acquisition(s) [3], val = repetition(s) [9, 10] of the rest
+INFO           train 8000/92853, val 500/21856, test 13145/13145 (kept/available)
+INFO    delta calibrated: theta median 0.9023 (min 0.6158, max 1.078)
+INFO      emg    16 ch ->   32 units (delta)
+INFO    rate calibrated: 48 channels x 4 fields = 192 units
+INFO      acc    48 ch ->  192 units (rate)
+INFO    rate calibrated: 48 channels x 4 fields = 192 units
+INFO      gyro   48 ch ->  192 units (rate)
+INFO      mag   max_rate_hz capped 148 -> 74 Hz (its own sample rate)
+INFO    rate calibrated: 48 channels x 4 fields = 192 units
+INFO      mag    48 ch ->  192 units (rate)
+INFO    tick grid:
+base 1111 Hz, dt 0.900 ms, 222 ticks
+modality   arrivals   duty
+emg             222   1.000
+acc              29   0.131
+gyro             29   0.131
+mag              14   0.063
+INFO    strict: test n=13145, calibration n=0
+INFO      cnn x0.25  mean -0.9212  median -0.3125
+INFO      cnn x0.5   mean -0.2930  median -0.0786
+INFO      cnn x1     mean -0.3764  median -0.2704
+INFO    windowed 56754 examples (200 ms / 20 ms stride): emg=222, acc=30, gyro=30, mag=15
+INFO    windowed 57955 examples (200 ms / 20 ms stride): emg=222, acc=30, gyro=30, mag=15
+INFO    windowed 13145 examples (200 ms / 20 ms stride): emg=222, acc=30, gyro=30, mag=15
+INFO    split: test = acquisition(s) [3], val = repetition(s) [9, 10] of the rest
+INFO           train 8000/92853, val 500/21856, test 5865/5865 (kept/available)
+INFO    delta calibrated: theta median 0.9023 (min 0.6158, max 1.078)
+INFO      emg    16 ch ->   32 units (delta)
+INFO    rate calibrated: 48 channels x 4 fields = 192 units
+INFO      acc    48 ch ->  192 units (rate)
+INFO    rate calibrated: 48 channels x 4 fields = 192 units
+INFO      gyro   48 ch ->  192 units (rate)
+INFO      mag   max_rate_hz capped 148 -> 74 Hz (its own sample rate)
+INFO    rate calibrated: 48 channels x 4 fields = 192 units
+INFO      mag    48 ch ->  192 units (rate)
+INFO    tick grid:
+base 1111 Hz, dt 0.900 ms, 222 ticks
+modality   arrivals   duty
+emg             222   1.000
+acc              29   0.131
+gyro             29   0.131
+mag              14   0.063
+INFO    calibrated: test n=5865, calibration n=7280
+INFO      cnn x0.25  mean +0.3641  median +0.5040
+INFO      cnn x0.5   mean +0.4221  median +0.5779
+INFO      cnn x1     mean +0.2828  median +0.4476
+
+==============================================================================
+TEST-TIME PROTOCOL COMPARISON -- same weights, same session, both scored
+==============================================================================
+       model       STRICT mean/median     CALIBRATED mean/median
+------------------------------------------------------------------------------
+   CNN x0.25     -0.9212 /   -0.3125        0.3641 /    0.5040
+    CNN x0.5     -0.2930 /   -0.0786        0.4221 /    0.5779
+      CNN x1     -0.3764 /   -0.2704        0.2828 /    0.4476
+------------------------------------------------------------------------------
+  strict     test n= 13145  calibration n=0
+  calibrated test n=  5865  calibration n=7280
+
+  Both are real results. The strict column is the device with no
+  calibration step; the calibrated column is the device with one.
+  Report both -- the gap is the cost of donning the band.
+==============================================================================

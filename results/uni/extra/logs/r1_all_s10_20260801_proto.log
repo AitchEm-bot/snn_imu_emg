@@ -1,0 +1,94 @@
+INFO    windowed 56646 examples (200 ms / 20 ms stride): emg=222, acc=30, gyro=30, mag=15
+INFO    windowed 57616 examples (200 ms / 20 ms stride): emg=222, acc=30, gyro=30, mag=15
+INFO    windowed 13034 examples (200 ms / 20 ms stride): emg=222, acc=30, gyro=30, mag=15
+INFO    split: test = acquisition(s) [3], val = repetition(s) [9, 10] of the rest
+INFO           train 8000/92268, val 500/21994, test 13034/13034 (kept/available)
+INFO    delta calibrated: theta median 0.8362 (min 0.6138, max 1.399)
+INFO      emg    16 ch ->   32 units (delta)
+INFO    rate calibrated: 48 channels x 4 fields = 192 units
+INFO      acc    48 ch ->  192 units (rate)
+INFO    rate calibrated: 48 channels x 4 fields = 192 units
+INFO      gyro   48 ch ->  192 units (rate)
+INFO      mag   max_rate_hz capped 148 -> 74 Hz (its own sample rate)
+INFO    rate calibrated: 48 channels x 4 fields = 192 units
+INFO      mag    48 ch ->  192 units (rate)
+INFO    tick grid:
+base 1111 Hz, dt 0.900 ms, 222 ticks
+modality   arrivals   duty
+emg             222   1.000
+acc              29   0.131
+gyro             29   0.131
+mag              14   0.063
+INFO    strict: test n=13034, calibration n=0
+INFO      cnn x0.25  mean -2.2359  median -0.4222
+INFO      cnn x0.5   mean -1.3621  median -0.2559
+INFO      cnn x1     mean -0.6282  median +0.0272
+INFO    windowed 56646 examples (200 ms / 20 ms stride): emg=222, acc=30, gyro=30, mag=15
+INFO    windowed 57616 examples (200 ms / 20 ms stride): emg=222, acc=30, gyro=30, mag=15
+INFO    windowed 13034 examples (200 ms / 20 ms stride): emg=222, acc=30, gyro=30, mag=15
+INFO    split: test = acquisition(s) [3], val = repetition(s) [9, 10] of the rest
+INFO           train 8000/92268, val 500/21994, test 5686/5686 (kept/available)
+INFO    delta calibrated: theta median 0.8362 (min 0.6138, max 1.399)
+INFO      emg    16 ch ->   32 units (delta)
+INFO    rate calibrated: 48 channels x 4 fields = 192 units
+INFO      acc    48 ch ->  192 units (rate)
+INFO    rate calibrated: 48 channels x 4 fields = 192 units
+INFO      gyro   48 ch ->  192 units (rate)
+INFO      mag   max_rate_hz capped 148 -> 74 Hz (its own sample rate)
+INFO    rate calibrated: 48 channels x 4 fields = 192 units
+INFO      mag    48 ch ->  192 units (rate)
+INFO    tick grid:
+base 1111 Hz, dt 0.900 ms, 222 ticks
+modality   arrivals   duty
+emg             222   1.000
+acc              29   0.131
+gyro             29   0.131
+mag              14   0.063
+INFO    calibrated: test n=5686, calibration n=7348
+INFO      cnn x0.25  mean +0.5030  median +0.5748
+INFO      cnn x0.5   mean +0.5782  median +0.5855
+Traceback (most recent call last):
+  File "/content/snn_imu_emg/scripts/09_protocol_comparison.py", line 203, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/content/snn_imu_emg/scripts/09_protocol_comparison.py", line 140, in main
+    entry["cnn"][key] = _score(model, cnn_loaders["test"], is_snn=False)
+                        ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/content/snn_imu_emg/scripts/09_protocol_comparison.py", line 48, in _score
+    report, *_ = run_epoch(model, loader, None, torch.nn.MSELoss(),
+                 ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                           torch.device("cpu"), train=False, is_snn=is_snn,
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                           arrival_masks=masks)
+                           ^^^^^^^^^^^^^^^^^^^^
+  File "/content/snn_imu_emg/src/sie/train/loops.py", line 66, in run_epoch
+    for batch in loader:
+                 ^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/torch/utils/data/dataloader.py", line 725, in __next__
+    data = self._next_data()
+  File "/usr/local/lib/python3.13/dist-packages/torch/utils/data/dataloader.py", line 785, in _next_data
+    data = self._dataset_fetcher.fetch(index)  # may raise StopIteration
+  File "/usr/local/lib/python3.13/dist-packages/torch/utils/data/_utils/fetch.py", line 54, in fetch
+    data = [self.dataset[idx] for idx in possibly_batched_index]
+            ~~~~~~~~~~~~^^^^^
+  File "/content/snn_imu_emg/src/sie/pipeline.py", line 206, in __getitem__
+    resampled = self.clock.resample_common_view(window.inputs, self.target_rate_hz)
+  File "/content/snn_imu_emg/src/sie/encoding/clock.py", line 235, in resample_common_view
+    out[modality] = resample_poly(
+                    ~~~~~~~~~~~~~^
+        x, up=ratio.numerator, down=ratio.denominator, axis=0
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/lib/python3.13/dist-packages/scipy/signal/_signaltools.py", line 4028, in resample_poly
+    h = firwin(2 * half_len + 1, f_c, window=window)
+  File "/usr/local/lib/python3.13/dist-packages/scipy/signal/_fir_filter_design.py", line 554, in firwin
+    win = get_window(window, numtaps, fftbins=False, xp=xp)
+  File "/usr/local/lib/python3.13/dist-packages/scipy/signal/windows/_windows.py", line 2588, in get_window
+    return func(Nx, *args, sym=sym, xp=xp, device=device)
+  File "/usr/local/lib/python3.13/dist-packages/scipy/signal/windows/_windows.py", line 1322, in kaiser
+    return _truncate(w, needs_trunc)
+  File "/usr/local/lib/python3.13/dist-packages/scipy/signal/windows/_windows.py", line 38, in _truncate
+    def _truncate(w, needed):
+    
+KeyboardInterrupt

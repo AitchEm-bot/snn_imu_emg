@@ -1,7 +1,9 @@
 # OPERATOR.md — briefing for the AI assisting this campaign
 
 > **Note, 30 December 2026.** Written for the original run in September 2026, which
-> has finished. Kept because it shows how the run was supervised.
+> has finished. Kept because it shows how the run was supervised. For the current
+> state and rules, read [`AGENTS.md`](../AGENTS.md). For the extra runs, read
+> [`extra_runs/README.md`](../extra_runs/README.md): they use a GPU.
 
 This file is written to be handed to an AI assistant (paste it whole into the
 chat, or let an agent read it from the repo). It is self-contained: everything
