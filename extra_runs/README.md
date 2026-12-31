@@ -2,7 +2,7 @@
 
 Written 31 December 2026, before any of these runs were started, apart from the first session described below. This page says what is run, why, and how each result will be read. The code reads the list of runs from [`plan.py`](plan.py), so the two cannot drift apart (a test checks the totals).
 
-**To run it:** open [`notebooks/extra_runs_full.ipynb`](../notebooks/extra_runs_full.ipynb) in Google Colab, choose a GPU with High-RAM, and run the cells in order. The notebook downloads a fixed version of the code (the tag `extra-runs-v1`), so every session uses the same one.
+**To run it:** open [`notebooks/extra_runs_full.ipynb`](../notebooks/extra_runs_full.ipynb) in Google Colab, choose a GPU with High-RAM, and run the cells in order. The notebook downloads a fixed version of the code (the tag `extra-runs-v1.1`), so every session uses the same one.
 
 ## Why one more round
 
@@ -79,6 +79,8 @@ Both SNN repeats were already done once on an RTX 4060 on 31 December, only to c
 | SNN ×0.25, all sensors | -0.008 [-0.033, +0.018] | -0.022 [-0.091, +0.048] | -0.9% |
 
 One value is outside the 0.02 limit: the strict score with all sensors. That score moves by about 0.08 between seeds of the same network, so 0.02 was too tight a limit for it. **We changed that rule after seeing the result:** the report now shows this one value for information instead of as a check. All other limits are as first written. Training did not stop earlier than in the original sEMG runs, and the training-loss curves match.
+
+**Fixed after the run (31 December).** The run used the tag `extra-runs-v1`. Its report showed "n/a" for every CNN ×1.0 and left that width out of all comparisons, because `report.py` looked for "1.0" where the training scripts write "1". The tag `extra-runs-v1.1` corrects the report only. The training code, the trained networks and their scores are the same, and nothing was trained again.
 
 **Package versions.** The original runs used torch 2.13.0 for CPU, numpy 2.4.6 and scipy 1.17.1. This notebook keeps Colab's own versions, because they fit its GPU. `results/uni/extra/sessions.txt` records the versions and the code used in every session. Scoring the original networks again at the end shows whether the versions matter.
 

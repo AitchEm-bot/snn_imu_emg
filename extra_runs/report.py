@@ -55,6 +55,11 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
+def file_width(width) -> str:
+    """The width as scripts/04 and scripts/09 write it in file names and keys: 1.0 is "1", 0.25 is "0.25"."""
+    return f"{width:g}"
+
+
 def load_runs(extra):
     """One dict per trained network, from the files the runs left behind."""
     errors = {}
@@ -74,12 +79,13 @@ def load_runs(extra):
                     row = {"arm": arm.tree, "net": arm.net, "data": arm.data, "width": str(width), "epochs": arm.epochs,
                            "windows": arm.windows, "person": person, "seed": seed}
                     if arm.net == "cnn":
-                        name, info = f"cnn_x{width}", trained.get(str(width), {})
-                        entry = {k: proto["protocols"][k]["cnn"].get(str(width)) for k in PROTOCOLS}
+                        key = file_width(width)
+                        info = trained.get(key, {})
+                        entry = {k: proto["protocols"][k]["cnn"].get(key) for k in PROTOCOLS}
                         row["full"] = row["simple"] = cnn_energy(str(width), info["input_channels"], info["input_samples"]) \
                             if info else None
                         curve = [r2 for _, r2 in info.get("curve_loss_valr2", [])]
-                        model = folder / f"models/cnn_x{width}.pt"
+                        model = folder / f"models/cnn_x{key}.pt"
                     else:
                         entry = {k: proto["protocols"][k]["snn"] for k in PROTOCOLS}
                         e = (read(tree / f"energy_s{person}.seed{seed}.json") or {}).get("snn")

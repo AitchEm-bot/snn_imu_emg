@@ -207,9 +207,13 @@ def test_cached_loader_draws_the_same_batches_as_the_original(monkeypatch):
 
 def _made_up_results(uni, people, lead):
     """Every run in plan.ARMS, with the CNN ahead by ``lead`` and accuracy rising with width."""
+    _made_up_results_for(plan.ARMS, uni, people, lead)
+
+
+def _made_up_results_for(arms, uni, people, lead=0.0):
     import json
     channels = {"emg": 16, "all": 160}
-    for a in plan.ARMS:
+    for a in arms:
         for p in people:
             for s in a.seeds:
                 tree = uni / "extra" / a.tree
@@ -217,10 +221,10 @@ def _made_up_results(uni, people, lead):
                 folder.mkdir(parents=True)
                 score = {w: 0.5 + 0.01 * p + 0.1 * w + (lead if a.net == "cnn" else 0) for w in a.widths}
                 entry = {w: {"median_per_dof": v, "mean_active": v} for w, v in score.items()}
-                proto = {k: {"cnn": {str(w): e for w, e in entry.items()} if a.net == "cnn" else {},
+                proto = {k: {"cnn": {f"{w:g}": e for w, e in entry.items()} if a.net == "cnn" else {},
                              "snn": entry[a.widths[0]] if a.net == "snn" else {}} for k in ("strict", "calibrated")}
                 curve = [[1.0, 0.1], [0.5, 0.3], [0.4, 0.2]]
-                trained = {str(w): {"input_channels": channels[a.data], "input_samples": 222, "curve_loss_valr2": curve}
+                trained = {f"{w:g}": {"input_channels": channels[a.data], "input_samples": 222, "curve_loss_valr2": curve}
                            for w in a.widths} if a.net == "cnn" else {"curve_loss_valr2": curve}
                 (folder / f"{a.net}_training.json").write_text(json.dumps(trained))
                 (tree / f"protocol_s{p}.seed{s}.io.json").write_text(json.dumps({"protocols": proto}))
@@ -253,6 +257,25 @@ def test_report_recovers_a_known_difference(tmp_path, monkeypatch):
     full = 100 + 1000 * 8.3e-3 + 18 * 222 * 4.6e-3
     assert float(match["ratio_full"]) == pytest.approx(285.706 / full, rel=1e-3)
     assert (out / "frontier.png").stat().st_size > 10_000
+
+
+def test_report_finds_every_cnn_width_under_the_name_the_scripts_give_it(tmp_path, monkeypatch):
+    """scripts/04 writes x1.0 as "1". The first report looked for "1.0" and left that width out."""
+    import json
+    import report
+    arms = [plan.Arm("core", "r1_emg_more", "cnn", "emg", report.CNN_WIDTHS, seeds=plan.ONE)]
+    monkeypatch.setattr(report, "ARMS", arms)
+    _made_up_results_for(arms, tmp_path, plan.PEOPLE[:1])
+    (tmp_path / "extra/r0").mkdir()
+    (tmp_path / "extra/r0/s1.emg.json").write_text(json.dumps({
+        f"extra/r1_emg_more/s1/cnn_s{plan.ONE[0]}/models/cnn_x{w:g}.pt": {k: {"joints": {"mae": w}} for k in report.PROTOCOLS}
+        for w in report.CNN_WIDTHS}))
+    runs = report.load_runs(tmp_path / "extra")
+    assert [r["width"] for r in runs] == [str(w) for w in report.CNN_WIDTHS]
+    for r in runs:
+        assert r["calibrated"] and r["strict"] and r["full"] and r["best_epoch"], r["width"]
+        assert r["calibrated_mae"] == float(r["width"])
+    assert 'f"{width:g}"] = {' in (ROOT / "scripts/04_train_cnn.py").read_text(encoding="utf-8")
 
 
 def test_width_is_never_chosen_on_the_person_being_scored():
