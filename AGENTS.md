@@ -5,8 +5,8 @@ Read this first, whoever you are working for. Two people (Marwa and Hani) and th
 ## Where the project stands
 
 - The original study is finished. Its results are in `results/uni/summary.json` and explained in [`README.md`](README.md).
-- One last round of training runs is planned. The plan is [`extra_runs/README.md`](extra_runs/README.md) and the notebook is [`notebooks/extra_runs_full.ipynb`](notebooks/extra_runs_full.ipynb). It includes everything from [`notebooks/colab_extra_runs_fixed.ipynb`](notebooks/colab_extra_runs_fixed.ipynb) and picks up the runs that one finished.
-- After that, the paper is updated from `results/uni/extra/report/`. No further training is planned.
+- The last round of training runs is finished (31 December 2026, 2,676 networks). Its results are in [`results/uni/extra/report/report.md`](results/uni/extra/report/report.md). The plan it followed is [`extra_runs/README.md`](extra_runs/README.md) and the notebook is [`notebooks/extra_runs_full.ipynb`](notebooks/extra_runs_full.ipynb).
+- The paper is being updated from that report. No further training is planned. The trained networks and training curves are on Drive.
 
 ## Rules
 
